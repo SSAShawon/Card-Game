@@ -1,0 +1,42 @@
+import type { RulesConfig } from "./types";
+
+/**
+ * Central, configurable rule set for ITALY.
+ *
+ * trumpCardMode — how the face-down Trump indicator card keeps the 13-trick game intact:
+ *  - "reserve-return" (default): the chosen card leaves the caller's playable hand and sits face
+ *     down in the Trump Area. When Trump is revealed (first time a player who cannot follow suit
+ *     calls for it, or automatically if the caller has no other card left) the card returns to the
+ *     caller's hand and can be played normally. The caller therefore still plays exactly 13 cards.
+ *  - "playable-indicator": the card stays in the Trump Area, but the caller may play it directly
+ *     from there as one of their 13 cards (playing it reveals Trump). It counts for follow-suit.
+ *
+ * opponentTargetMode — the minimum the defending team must win:
+ *  - "complement" (default): 13 − call (a call of 8 → defenders need 5).
+ *  - "fixed": always `opponentFixedTarget` (default 5).
+ */
+export const DEFAULT_RULES: RulesConfig = {
+  targetScore: 42,
+  minBidStage1: 7,
+  minBidStage2: 10,
+  minSingleHand: 10,
+  singleHandBonus: 3,
+  singleHandFailIncludesBonus: false,
+  opponentTargetMode: "complement",
+  opponentFixedTarget: 5,
+  trumpCardMode: "reserve-return",
+  firstLead: "left-of-dealer",
+};
+
+export const TOTAL_TRICKS = 13;
+export const DEAL_PATTERN = [5, 4, 4] as const;
+
+export function normalizeRules(input: Partial<RulesConfig> | undefined): RulesConfig {
+  const r = { ...DEFAULT_RULES, ...(input ?? {}) };
+  return {
+    ...DEFAULT_RULES,
+    opponentTargetMode: r.opponentTargetMode === "fixed" ? "fixed" : "complement",
+    trumpCardMode: r.trumpCardMode === "playable-indicator" ? "playable-indicator" : "reserve-return",
+    firstLead: r.firstLead === "caller" ? "caller" : "left-of-dealer",
+  };
+}
