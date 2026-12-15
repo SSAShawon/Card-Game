@@ -1,24 +1,51 @@
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-
-const databaseUrl = process.env.DATABASE_URL;
-
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
-}
 
 const globalForDb = globalThis as typeof globalThis & {
   __arenaNextJsPostgresqlPool?: Pool;
 };
 
-export const pool =
-  globalForDb.__arenaNextJsPostgresqlPool ??
-  new Pool({
+let poolInstance: Pool | undefined = globalForDb.__arenaNextJsPostgresqlPool;
+let dbInstance: NodePgDatabase | undefined;
+
+function getPool(): Pool {
+  if (poolInstance) {
+    return poolInstance;
+  }
+
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error("DATABASE_URL is required");
+  }
+
+  poolInstance = new Pool({
     connectionString: databaseUrl,
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaNextJsPostgresqlPool = pool;
+  if (process.env.NODE_ENV !== "production") {
+    globalForDb.__arenaNextJsPostgresqlPool = poolInstance;
+  }
+
+  return poolInstance;
 }
 
-export const db = drizzle(pool);
+function getDb(): NodePgDatabase {
+  if (!dbInstance) {
+    dbInstance = drizzle(getPool());
+  }
+  return dbInstance;
+}
+
+function createLazyProxy<T extends object>(getInstance: () => T): T {
+  return new Proxy({} as T, {
+    get(_target, prop) {
+      const instance = getInstance();
+      const value = Reflect.get(instance, prop, instance);
+      return typeof value === "function" ? value.bind(instance) : value;
+    },
+  });
+}
+
+export const pool = createLazyProxy(getPool);
+
+export const db = createLazyProxy(getDb);
