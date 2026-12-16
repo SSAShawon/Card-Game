@@ -18,9 +18,29 @@ export function useElementWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-export function handGeometry(width: number, n: number) {
+export function useViewportHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const update = () => setHeight(window.visualViewport?.height ?? window.innerHeight);
+    update();
+    window.addEventListener("resize", update);
+    window.visualViewport?.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.visualViewport?.removeEventListener("resize", update);
+    };
+  }, []);
+  return height;
+}
+
+export function handGeometry(width: number, n: number, viewportHeight = 0) {
   const W = Math.max(260, width);
-  const cardW = W < 640 ? Math.max(56, Math.min(80, W / 4.5)) : Math.min(120, Math.max(90, W / 10));
+  // Keep the hand proportional to height while reserving room for the header, hand controls,
+  // notices, and a usable table field. Standard desktop heights retain the full card size.
+  const maxCardWByHeight = viewportHeight > 0 ? Math.max(78, (viewportHeight - 560) / 1.4) : 120;
+  const cardW = W < 640
+    ? Math.max(56, Math.min(80, W / 4.5))
+    : Math.min(120, Math.max(90, W / 10), maxCardWByHeight);
   const step = n > 1 ? Math.min(cardW * 0.74, (W - cardW - 8) / (n - 1)) : 0;
   const total = cardW + step * Math.max(0, n - 1);
   const start = (W - total) / 2;
