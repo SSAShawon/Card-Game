@@ -7,7 +7,7 @@ import { HowToPlayContent } from "@/components/HowToPlayContent";
 import { cardLongName, isRed, SUIT_NAME } from "@/lib/game/cards";
 import { opponentTarget } from "@/lib/game/scoring";
 import type { Action, Card, PlayerView, Seat, Team } from "@/lib/game/types";
-import { handGeometry, useElementWidth } from "./useHandLayout";
+import { handGeometry, useElementWidth, useViewportHeight } from "./useHandLayout";
 
 export interface SeatInfo {
   name: string;
@@ -115,7 +115,7 @@ export function GameTable(props: Props) {
   const remaining = 13 - view.completedTricks.length;
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-hidden bg-ink text-ivory">
+    <div className="flex min-h-dvh flex-col overflow-x-hidden bg-ink text-ivory xl:h-dvh xl:min-h-0">
       <TopBar
         view={view}
         name={name}
@@ -126,11 +126,11 @@ export function GameTable(props: Props) {
         subtitle={props.subtitle}
       />
 
-      <div className="relative flex min-h-[360px] flex-1 sm:min-h-[420px]">
+      <div className="relative flex min-h-[360px] flex-1 sm:min-h-[420px] xl:min-h-0">
         {/* ---------------- TABLE ---------------- */}
-        <main className="relative flex min-w-0 flex-1 flex-col">
-          {/* A dedicated top-left rail keeps live notices readable without covering the felt or cards. */}
-          <div aria-live="polite" className="relative z-30 flex min-h-[40px] shrink-0 flex-wrap content-start items-start gap-2 px-3 py-2 sm:px-5">
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* A compact notice rail sits above the felt without taking space from the hand. */}
+          <div aria-live="polite" className="relative z-30 flex min-h-8 shrink-0 flex-wrap content-start items-start gap-2 px-3 py-1 sm:px-5">
             {toasts.map((t) => (
               <div
                 key={t.id}
@@ -147,7 +147,7 @@ export function GameTable(props: Props) {
             ))}
           </div>
 
-          <div className="relative min-h-[360px] flex-1 sm:min-h-[420px]">
+          <div className="relative min-h-[360px] flex-1 sm:min-h-[420px] xl:min-h-0">
             <div className="felt absolute inset-x-[1%] bottom-[3%] top-[10%] rounded-[36px] sm:inset-x-[3%] sm:top-[7%] md:inset-x-[4%] md:top-[6%] md:bottom-[7%] md:rounded-[50%/42%]" />
 
             {/* Trump area */}
@@ -184,7 +184,7 @@ export function GameTable(props: Props) {
         </main>
 
         {/* ---------------- SIDEBAR (desktop) ---------------- */}
-        <aside className="scroll-thin hidden w-[300px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-gold/10 bg-ink-2/60 p-3 xl:flex">
+        <aside className="hidden min-h-0 w-[248px] shrink-0 flex-col gap-2 border-l border-gold/10 bg-ink-2/60 p-2 xl:flex">
           <SidePanel view={view} name={name} />
         </aside>
       </div>
@@ -256,7 +256,7 @@ function TopBar({
 }) {
   const myTeam = teamOf(view.seat);
   return (
-    <header className="relative z-50 flex h-14 shrink-0 items-center gap-2 border-b border-gold/10 bg-ink-2/80 px-3 backdrop-blur sm:h-16 sm:px-5">
+    <header className="relative z-50 flex h-12 shrink-0 items-center gap-2 border-b border-gold/10 bg-ink-2/80 px-2 backdrop-blur sm:h-14 sm:px-4">
       <button onClick={onExit} className="btn-ghost grid h-9 w-9 place-items-center rounded-full text-sm" aria-label="Leave table" title="Leave table">
         ←
       </button>
@@ -264,24 +264,24 @@ function TopBar({
         <div className="font-display text-lg leading-none tracking-[0.3em] text-gold">ITALY</div>
         <div className="mt-1 truncate text-[10px] uppercase tracking-[0.2em] text-mist">{subtitle ?? `Round ${view.round}`}</div>
       </div>
-      <div className="mx-auto flex items-center gap-2 sm:gap-4">
+      <div role="group" aria-label={`Match scoreboard, first to ${view.config.targetScore}`} className="mx-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
         {[0, 1].map((t) => (
-          <div key={t} className={`flex items-center gap-2 rounded-xl border px-2.5 py-1 sm:px-3 ${t === myTeam ? "border-gold/40 bg-gold/5" : "border-ivory/10 bg-ink/40"}`}>
-            <div className="text-left leading-tight">
-              <div className={`text-[9px] uppercase tracking-[0.18em] sm:text-[10px] ${t === myTeam ? "text-gold" : "text-mist"}`}>
+          <div key={t} className={`flex min-w-[78px] items-center gap-1.5 rounded-lg border px-2 py-1 sm:min-w-[150px] sm:gap-2 sm:px-2.5 ${t === myTeam ? "border-gold/40 bg-gold/5" : "border-ivory/10 bg-ink/40"}`}>
+            <div className="min-w-0 flex-1 text-left leading-tight">
+              <div className={`truncate text-[8px] uppercase tracking-[0.14em] sm:text-[9px] sm:tracking-[0.16em] ${t === myTeam ? "text-gold" : "text-mist"}`}>
                 {TEAM_LABEL[t]}
                 {t === myTeam ? " · You" : ""}
               </div>
-              <div className="hidden max-w-[150px] truncate text-[11px] text-mist md:block">
+              <div className="hidden max-w-[150px] truncate text-[10px] text-mist md:block">
                 {name(t)} & {name(t + 2)}
               </div>
             </div>
-            <div key={view.scores[t]} className="anim-pop font-serif text-2xl font-bold tabular-nums sm:text-3xl">
+            <div key={view.scores[t]} className="anim-pop font-serif text-xl font-bold tabular-nums sm:text-2xl">
               {view.scores[t]}
             </div>
           </div>
         ))}
-        <div className="hidden text-[10px] uppercase tracking-[0.18em] text-mist lg:block">to {view.config.targetScore}</div>
+        <div className="hidden whitespace-nowrap text-[9px] uppercase tracking-[0.16em] text-mist sm:block">to {view.config.targetScore}</div>
       </div>
       {connection && (
         <span className={`hidden items-center gap-1.5 text-[11px] sm:flex ${connection === "online" ? "text-emerald-300/80" : "text-amber-300"}`}>
@@ -414,7 +414,7 @@ export function LockIcon({ className }: { className?: string }) {
 function TrumpArea({ view, name, onPlayIndicator }: { view: PlayerView; name: (s: number) => string; onPlayIndicator: (id: string) => void }) {
   const t = view.trump;
   const mine = t?.holder === view.seat;
-  const w = "clamp(48px, 7.5vw, 78px)";
+  const w = "clamp(46px, min(7.5vw, 9dvh), 78px)";
   const playable = !!(t?.card && mine && view.legal.play?.cards.includes(t.card.id));
   return (
     <div className="flex items-center gap-2.5 rounded-2xl border border-gold/20 bg-ink/70 p-2 pr-3 shadow-xl backdrop-blur">
@@ -524,7 +524,7 @@ function ContractBadge({ view, name, remaining }: { view: PlayerView; name: (s: 
 function TrickArea({ view, posOf, name }: { view: PlayerView; posOf: (s: number) => Pos; name: (s: number) => string }) {
   const plays = view.trick.plays;
   const winner = view.trick.winner;
-  const style = { "--tcw": "clamp(54px, 9vw, 112px)" } as CSSProperties;
+  const style = { "--tcw": "clamp(48px, min(9vw, 10dvh), 112px)" } as CSSProperties;
   const slot: Record<Pos, string> = {
     bottom: "left-1/2 bottom-0 -translate-x-1/2",
     top: "left-1/2 top-0 -translate-x-1/2",
@@ -819,8 +819,9 @@ function HandDock({
   error: string | null;
 }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
+  const viewportHeight = useViewportHeight();
   const hand = view.hand;
-  const g = handGeometry(width, hand.length);
+  const g = handGeometry(width, hand.length, viewportHeight);
   const playing = !!view.legal.play;
 
   // Stagger cards that have not been seen this round without mutating refs during render.
@@ -858,8 +859,8 @@ function HandDock({
   const team = teamOf(view.seat);
 
   return (
-    <div className={`relative shrink-0 border-t bg-gradient-to-b from-ink-2 to-ink px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 transition-colors ${myTurn ? "border-gold/50" : "border-gold/10"}`}>
-      <div className="mx-auto flex max-w-[1200px] items-center gap-2 px-1 pb-1">
+    <div className={`relative shrink-0 border-t bg-gradient-to-b from-ink-2 to-ink px-2 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 transition-colors ${myTurn ? "border-gold/50" : "border-gold/10"}`}>
+      <div className="mx-auto flex max-w-[1200px] items-center gap-2 px-1 pb-0.5">
         <div className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 ${myTurn ? "turn-ring border-gold/70" : "border-ivory/10"}`}>
           <Avatar avatar={info?.avatar ?? "S-gold"} size={28} />
           <span className="max-w-[90px] truncate text-xs font-semibold">{name}</span>
@@ -881,7 +882,7 @@ function HandDock({
       {error && (
         <div className="anim-fade-up absolute -top-10 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-red-400/40 bg-[#2a1214] px-4 py-1.5 text-xs text-red-200 shadow-xl">{error}</div>
       )}
-      <div ref={ref} className="relative mx-auto w-full max-w-[1200px]" style={{ height: g.height + 18 }}>
+      <div ref={ref} className="relative mx-auto w-full max-w-[1200px]" style={{ height: g.height + 12 }}>
         {hand.map((c, i) => {
           const canPlay = playing && legalPlays.has(c.id);
           const clickable = selectingTrump || canPlay;
@@ -910,86 +911,86 @@ function HandDock({
 /* =================================================================== SIDE PANEL */
 
 function SidePanel({ view, name }: { view: PlayerView; name: (s: number) => string }) {
-  const myTeam = teamOf(view.seat);
-  const c = view.contract;
+  const contract = view.contract;
   const teamTricks = [view.tricksWon[0] + view.tricksWon[2], view.tricksWon[1] + view.tricksWon[3]];
-  const target = view.config.targetScore;
-  const oppTarget = c ? opponentTarget(c.value, view.config) : null;
+  const callerTeam = contract ? teamOf(contract.bidder) : null;
+  const defenderTeam = callerTeam === null ? null : (1 - callerTeam) as Team;
+  const defenderTarget = contract ? opponentTarget(contract.value, view.config) : null;
+  const trumpLabel = !view.trump
+    ? view.phase === "trump" ? `${name(view.trumpSelector ?? 0)} is choosing` : "Not set"
+    : view.trump.revealed && view.trump.card
+      ? `${SUIT_NAME[view.trump.card.suit]} · revealed`
+      : view.trump.card
+        ? `${SUIT_NAME[view.trump.card.suit]} · hidden`
+        : "Hidden";
+
   return (
-    <>
-      <section className="panel rounded-2xl p-3">
-        <div className="eyebrow mb-2 text-gold">Scoreboard · first to {target}</div>
-        {[0, 1].map((t) => (
-          <div key={t} className="mb-2 last:mb-0">
-            <div className="flex items-baseline justify-between">
-              <div className="text-sm">
-                <span className={t === 0 ? "text-gold" : "text-ivory"}>{TEAM_LABEL[t]}</span>
-                {t === myTeam && <span className="ml-1 text-[10px] text-mist">(you)</span>}
-                <div className="text-[11px] text-mist">
-                  {name(t)} & {name(t + 2)}
-                </div>
-              </div>
-              <span key={view.scores[t]} className="anim-pop font-serif text-3xl font-bold tabular-nums">
-                {view.scores[t]}
-              </span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ivory/10">
-              <div className={`h-full rounded-full transition-all duration-700 ${t === 0 ? "bg-gold" : "bg-ivory/70"}`} style={{ width: `${Math.max(0, Math.min(100, (view.scores[t] / target) * 100))}%` }} />
+    <div className="flex min-w-0 flex-col gap-2">
+      <section className="panel rounded-xl p-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="eyebrow !text-[9px] !tracking-[0.18em] text-gold">Round {view.round}</div>
+            <div className="mt-1 truncate text-[11px]">
+              <span className="text-mist">Dealer · </span><b>{name(view.dealer)}</b>
             </div>
           </div>
-        ))}
-      </section>
-
-      <section className="panel rounded-2xl p-3">
-        <div className="eyebrow mb-2 text-gold">Round {view.round}</div>
-        <Row k="Dealer" v={name(view.dealer)} />
-        <Row k="Contract" v={c ? `${c.value}${c.singleHand ? " · Single Hand" : ""} — ${name(c.bidder)}` : "—"} />
-        {c && (
-          <>
-            <Row k={`${TEAM_LABEL[teamOf(c.bidder)]} (callers)`} v={`${c.singleHand ? view.tricksWon[c.bidder] : teamTricks[teamOf(c.bidder)]} / ${c.value}`} />
-            <Row k={`${TEAM_LABEL[1 - teamOf(c.bidder)]} (defenders)`} v={`${teamTricks[1 - teamOf(c.bidder)]} / ${oppTarget}`} />
-          </>
-        )}
-        <Row k="Tricks remaining" v={String(13 - view.completedTricks.length)} />
-        <Row k="Trump" v={view.trump ? (view.trump.revealed && view.trump.card ? SUIT_NAME[view.trump.card.suit] : view.trump.card ? `${SUIT_NAME[view.trump.card.suit]} (hidden)` : "Hidden") : "Not set"} />
-      </section>
-
-      {view.completedTricks.length > 0 && (
-        <section className="panel rounded-2xl p-3">
-          <div className="eyebrow mb-2 text-gold">Last trick · won by {name(view.completedTricks.at(-1)!.winner)}</div>
-          <div className="flex gap-1.5">
-            {view.completedTricks.at(-1)!.plays.map((p) => (
-              <div key={p.card.id} className="text-center">
-                <PlayingCard card={p.card} width={46} />
-                <div className="mt-0.5 max-w-[46px] truncate text-[9px] text-mist">{name(p.seat)}</div>
-              </div>
-            ))}
+          <div className="shrink-0 text-right">
+            <div className="eyebrow !text-[8px] !tracking-[0.12em]">Tricks left</div>
+            <div className="font-serif text-lg font-bold tabular-nums">{13 - view.completedTricks.length}</div>
           </div>
-        </section>
-      )}
-
-      <section className="panel flex min-h-[160px] flex-1 flex-col rounded-2xl p-3">
-        <div className="eyebrow mb-2 text-gold">Table log</div>
-        <div className="scroll-thin flex max-h-[300px] flex-1 flex-col-reverse gap-1 overflow-y-auto text-xs">
-          {view.log
-            .slice()
-            .reverse()
-            .map((l) => (
-              <div key={l.id} className={`leading-snug ${l.kind === "reveal" || l.kind === "trump" ? "text-gold" : l.kind === "pass" ? "text-mist" : l.kind === "score" ? "font-semibold text-ivory" : "text-ivory/80"}`}>
-                {l.text}
-              </div>
-            ))}
         </div>
       </section>
-    </>
+
+      <section className="panel rounded-xl p-2.5">
+        <div className="eyebrow mb-1.5 !text-[9px] !tracking-[0.18em] text-gold">{contract ? "Contract progress" : "Bidding"}</div>
+        {contract && callerTeam !== null && defenderTeam !== null && defenderTarget !== null ? (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold">{contract.singleHand ? "Single Hand" : "Call"} · {name(contract.bidder)}</div>
+                <div className="text-[10px] text-mist">{TEAM_LABEL[callerTeam]} contract</div>
+              </div>
+              <div className="font-serif text-2xl font-bold leading-none text-gold">{contract.value}</div>
+            </div>
+            <div className="mt-2 space-y-1.5">
+              <TrickProgressRow
+                label={contract.singleHand ? `${name(contract.bidder)} · Single` : `${TEAM_LABEL[callerTeam]} · callers`}
+                current={contract.singleHand ? view.tricksWon[contract.bidder] : teamTricks[callerTeam]}
+                target={contract.value}
+                team={callerTeam}
+              />
+              <TrickProgressRow label={`${TEAM_LABEL[defenderTeam]} · defenders`} current={teamTricks[defenderTeam]} target={defenderTarget} team={defenderTeam} />
+            </div>
+          </>
+        ) : (
+          <div className="text-xs text-mist">Waiting for the first call.</div>
+        )}
+      </section>
+
+      <section className="panel flex items-center gap-2 rounded-xl p-2.5">
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-gold/20 bg-ink/60 text-gold">
+          {view.trump?.revealed && view.trump.card ? <SuitIcon suit={view.trump.card.suit} className="h-4 w-4" /> : <LockIcon className="h-4 w-4" />}
+        </div>
+        <div className="min-w-0">
+          <div className="eyebrow !text-[9px] !tracking-[0.18em]">Trump</div>
+          <div className="truncate text-xs font-medium">{trumpLabel}</div>
+        </div>
+      </section>
+    </div>
   );
 }
 
-function Row({ k, v }: { k: string; v: string }) {
+function TrickProgressRow({ label, current, target, team }: { label: string; current: number; target: number; team: Team }) {
+  const percent = Math.max(0, Math.min(100, (current / target) * 100));
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-ivory/5 py-1 text-xs last:border-0">
-      <span className="text-mist">{k}</span>
-      <span className="text-right font-medium tabular-nums">{v}</span>
+    <div>
+      <div className="flex items-center justify-between gap-2 text-[10px]">
+        <span className="truncate text-mist">{label}</span>
+        <span className="shrink-0 font-semibold tabular-nums text-ivory">{current} / {target}</span>
+      </div>
+      <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-ivory/10">
+        <div className={`h-full rounded-full transition-all duration-500 ${team === 0 ? "bg-gold" : "bg-ivory/70"}`} style={{ width: `${percent}%` }} />
+      </div>
     </div>
   );
 }
