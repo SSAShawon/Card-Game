@@ -2,7 +2,7 @@
 import { aiDecide } from "../src/lib/game/ai";
 import { createDeck, makeCard } from "../src/lib/game/cards";
 import { applyAction, applyActionMut, createGame, getActor, getView, GameError, trickWinner } from "../src/lib/game/engine";
-import { DEFAULT_RULES } from "../src/lib/game/rules";
+import { DEFAULT_RULES, OPPONENT_MIN_TRICKS, normalizeRules } from "../src/lib/game/rules";
 import { matchWinner, scoreRound } from "../src/lib/game/scoring";
 import type { Difficulty, GameState, RulesConfig, Seat } from "../src/lib/game/types";
 
@@ -120,8 +120,32 @@ ok(deck.length === 52 && new Set(deck.map((c) => c.id)).size === 52, "52 unique 
   const r6 = scoreRound(1, { bidder: 2, value: 10, singleHand: true }, [4, 0, 9, 0], cfg);
   ok(!r6.callerSuccess && r6.deltas[0] === -10, "single hand counts caller's own tricks only");
   ok(matchWinner([42, 30], 42, 1) === 0 && matchWinner([41, 30], 42, 0) === null, "42 points wins");
-  const fixed: RulesConfig = { ...cfg, opponentTargetMode: "fixed" };
-  ok(scoreRound(1, { bidder: 0, value: 10, singleHand: false }, [5, 2, 5, 1], fixed).oppTarget === 5, "fixed opponent target");
+  const legacyComplement: RulesConfig = { ...cfg, opponentTargetMode: "complement", opponentFixedTarget: 9 };
+  const shotCases = [
+    { call: 7, tricks: [5, 2, 4, 2], callerTricks: 9, callerSuccess: true, oppTricks: 4, avoidsShot: false, oppPoints: -5 },
+    { call: 8, tricks: [4, 2, 4, 3], callerTricks: 8, callerSuccess: true, oppTricks: 5, avoidsShot: true, oppPoints: 5 },
+    { call: 9, tricks: [2, 4, 2, 5], callerTricks: 4, callerSuccess: false, oppTricks: 9, avoidsShot: true, oppPoints: 5 },
+    { call: 10, tricks: [5, 1, 5, 2], callerTricks: 10, callerSuccess: true, oppTricks: 3, avoidsShot: false, oppPoints: -5 },
+  ];
+  for (const scenario of shotCases) {
+    const result = scoreRound(
+      1,
+      { bidder: 0, value: scenario.call, singleHand: false },
+      scenario.tricks,
+      legacyComplement,
+    );
+    ok(result.callerTarget === scenario.call, `call ${scenario.call} remains the caller target`);
+    ok(result.callerTricks === scenario.callerTricks && result.callerSuccess === scenario.callerSuccess, `call ${scenario.call} is evaluated against the caller's actual target`);
+    ok(result.oppTarget === OPPONENT_MIN_TRICKS, `call ${scenario.call} keeps defenders' target at five`);
+    ok(result.oppTricks === scenario.oppTricks, `call ${scenario.call} defender trick count`);
+    ok(result.oppSuccess === scenario.avoidsShot, `call ${scenario.call} SHOT threshold`);
+    ok(result.oppPoints === scenario.oppPoints, `call ${scenario.call} awards fixed defender points`);
+  }
+  const normalizedLegacy = normalizeRules({ opponentTargetMode: "complement", opponentFixedTarget: 8 });
+  ok(
+    normalizedLegacy.opponentTargetMode === "fixed" && normalizedLegacy.opponentFixedTarget === OPPONENT_MIN_TRICKS,
+    "legacy complement settings normalize to fixed five",
+  );
 }
 
 // 6. Full AI simulations with invariants and privacy checks

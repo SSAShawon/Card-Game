@@ -56,8 +56,8 @@ export default function SettingsPage() {
         >
           <Choice value={rules.trumpCardMode} options={[["reserve-return", "Reserve & return"], ["playable-indicator", "Playable indicator"]]} onChange={(trumpCardMode) => upd({ rules: { ...rules, trumpCardMode } })} />
         </Row>
-        <Row title="Defenders' target" desc="Complement: defenders need 13 − call (5 vs. a call of 8). Fixed: always 5.">
-          <Choice value={rules.opponentTargetMode} options={[["complement", "13 − call"], ["fixed", "Always 5"]]} onChange={(opponentTargetMode) => upd({ rules: { ...rules, opponentTargetMode } })} />
+        <Row title="Defenders' target" desc="The opposing team always needs at least five tricks to avoid being SHOT, regardless of the call.">
+          <div className="rounded-lg border border-gold/30 bg-ink/60 px-4 py-2 text-sm font-semibold text-gold">Fixed · 5 tricks</div>
         </Row>
         <Row title="First lead" desc="Who leads the first trick of each round.">
           <Choice value={rules.firstLead} options={[["left-of-dealer", "Left of dealer"], ["caller", "Caller"]]} onChange={(firstLead) => upd({ rules: { ...rules, firstLead } })} />

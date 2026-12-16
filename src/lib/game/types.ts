@@ -98,6 +98,7 @@ export interface RulesConfig {
   minSingleHand: number;
   singleHandBonus: number;
   singleHandFailIncludesBonus: boolean;
+  /** Legacy fields retained for saved-game compatibility; scoring always requires five. */
   opponentTargetMode: "complement" | "fixed";
   opponentFixedTarget: number;
   trumpCardMode: "reserve-return" | "playable-indicator";

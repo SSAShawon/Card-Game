@@ -38,7 +38,7 @@ export function HowToPlayContent({ compact = false }: { compact?: boolean }) {
       </Section>
       <Section n="V" title="Scoring">
         <p>Callers who win at least their call score <b>+call</b>; otherwise <b>−call</b>. Example: a call of 8 → 8+ tricks = +8, fewer = −8.</p>
-        <p>Defenders must win at least <b>13 − call</b> tricks (5 against a call of 8): success = +that number, failure = −that number.</p>
+        <p>Defenders must always win at least <b>5 tricks</b>, regardless of the call. Winning 5 or more avoids being SHOT and scores +5; fewer than 5 is a SHOT and scores −5.</p>
         <p>Single Hand success: call + {r.singleHandBonus}. First team to <b className="text-gold">{r.targetScore} points</b> wins the match.</p>
       </Section>
     </div>

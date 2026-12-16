@@ -1,11 +1,11 @@
-import { TOTAL_TRICKS } from "./rules";
+import { OPPONENT_MIN_TRICKS } from "./rules";
 import type { Contract, RoundResult, RulesConfig, Seat, Team } from "./types";
 
 export const teamOf = (s: Seat): Team => (s % 2) as Team;
 
-export function opponentTarget(value: number, config: RulesConfig): number {
-  if (config.opponentTargetMode === "fixed") return config.opponentFixedTarget;
-  return Math.max(0, TOTAL_TRICKS - value);
+/** The defending team always needs five tricks, regardless of the call or legacy config. */
+export function opponentTarget(_value: number, _config: RulesConfig): number {
+  return OPPONENT_MIN_TRICKS;
 }
 
 /** Pure, centralized round scoring. */
