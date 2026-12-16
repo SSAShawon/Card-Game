@@ -509,3 +509,260 @@ html[data-motion="off"] .confetti {
   background: rgba(214, 180, 106, 0.25);
   border-radius: 6px;
 }
+
+/* Keep landscape tables usable in short windows without clipping the hand or action controls. */
+@media (max-height: 520px) {
+  .game-root {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .game-main,
+  .game-playfield {
+    min-height: 0 !important;
+  }
+
+  .game-sidebar {
+    overscroll-behavior: contain;
+  }
+
+  .action-dock-layer.short-action-required {
+    top: -30px;
+    bottom: auto !important;
+    align-items: flex-start;
+  }
+
+  .short-action-panel {
+    display: flex;
+    width: min(760px, calc(100vw - 16px)) !important;
+    max-width: calc(100vw - 16px);
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px !important;
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(29, 37, 46, 0.78), rgba(21, 27, 34, 0.82));
+    backdrop-filter: blur(5px);
+  }
+
+  .short-action-head {
+    width: 188px;
+    min-width: 168px;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .short-action-titles {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .short-action-titles .eyebrow {
+    overflow: hidden;
+    font-size: 7px !important;
+    letter-spacing: 0.08em !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .short-action-title {
+    margin-top: 0 !important;
+    overflow: hidden;
+    font-size: 12px !important;
+    line-height: 1.1 !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .short-action-stats {
+    flex: 0 0 auto;
+    gap: 3px !important;
+  }
+
+  .short-action-stats > div {
+    min-width: 0 !important;
+    max-width: 66px;
+    padding: 2px 4px !important;
+    border-radius: 6px;
+  }
+
+  .short-action-stats > div:first-child {
+    max-width: 76px;
+  }
+
+  .short-action-stats > div > div:first-child {
+    font-size: 6px !important;
+    line-height: 1;
+  }
+
+  .short-action-stats > div > div:last-child {
+    font-size: 9px !important;
+    line-height: 1.1;
+  }
+
+  .short-action-desc,
+  .short-action-note,
+  .short-action-no-bid {
+    display: none !important;
+  }
+
+  .short-action-choices {
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: 3px !important;
+    margin-top: 0 !important;
+  }
+
+  .short-action-choices button {
+    height: 24px !important;
+    min-width: 24px !important;
+    padding: 0 3px !important;
+    border-radius: 5px !important;
+    font-size: 11px !important;
+    line-height: 1;
+  }
+
+  .short-action-buttons {
+    flex: 0 0 160px;
+    gap: 3px !important;
+    margin-top: 0 !important;
+  }
+
+  .short-action-buttons button {
+    height: 26px !important;
+    min-width: 0;
+    padding: 0 4px !important;
+    border-radius: 6px !important;
+    font-size: 8px !important;
+    letter-spacing: 0.06em !important;
+    line-height: 1;
+  }
+
+  .short-action-trail {
+    min-width: 0;
+    overflow: hidden;
+    margin-top: 0 !important;
+    font-size: 10px;
+  }
+
+  .short-action-trail > div {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .short-trump-panel {
+    display: flex;
+    width: min(640px, calc(100vw - 16px)) !important;
+    max-width: calc(100vw - 16px);
+    align-items: center;
+    gap: 8px;
+    padding: 5px 7px !important;
+    background: linear-gradient(180deg, rgba(29, 37, 46, 0.78), rgba(21, 27, 34, 0.82));
+    backdrop-filter: blur(5px);
+    pointer-events: none;
+  }
+
+  .short-trump-card-row {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 8px !important;
+  }
+
+  .short-trump-card-preview {
+    width: 32px !important;
+  }
+
+  .short-trump-card-preview .pcard {
+    --cw: 32px !important;
+  }
+
+  .short-trump-card-preview > .grid {
+    width: 32px !important;
+  }
+
+  .short-trump-card-row .eyebrow {
+    font-size: 8px !important;
+    letter-spacing: 0.1em !important;
+  }
+
+  .short-trump-card-row .font-serif {
+    font-size: 12px !important;
+    line-height: 1.1;
+  }
+
+  .short-trump-help {
+    display: none !important;
+  }
+
+  .short-trump-submit {
+    width: auto !important;
+    min-width: 120px;
+    flex: 0 0 auto;
+    height: 30px !important;
+    margin-top: 0 !important;
+    padding: 0 8px !important;
+    font-size: 9px !important;
+    letter-spacing: 0.08em !important;
+    pointer-events: auto;
+  }
+
+  .short-trump-wait-panel {
+    width: min(640px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+    padding: 6px 8px !important;
+    background: linear-gradient(180deg, rgba(29, 37, 46, 0.78), rgba(21, 27, 34, 0.82));
+    backdrop-filter: blur(5px);
+    pointer-events: none;
+  }
+
+  .short-trump-wait-panel .font-serif {
+    font-size: 12px !important;
+    line-height: 1.1;
+  }
+
+  .short-trump-wait-panel .text-xs {
+    display: none !important;
+  }
+}
+
+@media (max-height: 520px) and (max-width: 639px) {
+  .short-action-panel {
+    width: min(360px, calc(100vw - 16px)) !important;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 4px !important;
+  }
+
+  .short-action-head {
+    width: 100%;
+    min-width: 0;
+    flex: 0 0 100%;
+  }
+
+  .short-action-choices {
+    width: 100%;
+    flex: 0 0 100%;
+    justify-content: space-between;
+  }
+
+  .short-action-buttons {
+    width: 100%;
+    flex: 0 0 100%;
+  }
+
+  .short-trump-panel {
+    width: min(360px, calc(100vw - 16px)) !important;
+    flex-wrap: wrap;
+  }
+
+  .short-trump-card-row {
+    flex: 1 1 auto;
+  }
+
+  .short-trump-submit {
+    min-width: 104px;
+  }
+}
