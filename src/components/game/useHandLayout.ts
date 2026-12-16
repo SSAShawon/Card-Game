@@ -20,7 +20,7 @@ export function useElementWidth<T extends HTMLElement>() {
 
 export function handGeometry(width: number, n: number) {
   const W = Math.max(260, width);
-  const cardW = W < 640 ? Math.max(56, Math.min(80, W / 4.5)) : Math.min(112, Math.max(86, W / 10.5));
+  const cardW = W < 640 ? Math.max(56, Math.min(80, W / 4.5)) : Math.min(120, Math.max(90, W / 10));
   const step = n > 1 ? Math.min(cardW * 0.74, (W - cardW - 8) / (n - 1)) : 0;
   const total = cardW + step * Math.max(0, n - 1);
   const start = (W - total) / 2;

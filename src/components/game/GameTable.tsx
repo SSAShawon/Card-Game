@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Avatar, CardBack, PlayingCard, SuitIcon } from "@/components/cards";
 import { HowToPlayContent } from "@/components/HowToPlayContent";
 import { cardLongName, isRed, SUIT_NAME } from "@/lib/game/cards";
+import { opponentTarget } from "@/lib/game/scoring";
 import type { Action, Card, PlayerView, Seat, Team } from "@/lib/game/types";
 import { handGeometry, useElementWidth } from "./useHandLayout";
 
@@ -97,7 +98,6 @@ export function GameTable(props: Props) {
     if (!fresh.length) return;
     lastLogId.current = fresh[fresh.length - 1].id;
     const shown = fresh.filter((l) => l.kind !== "info" || fresh.length === 1).slice(-2);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setToasts((t) => [...t, ...shown.map((l) => ({ id: l.id, text: l.text, kind: l.kind }))].slice(-3));
     const ids = shown.map((s) => s.id);
     const timer = setTimeout(() => setToasts((t) => t.filter((x) => !ids.includes(x.id))), 3200);
@@ -115,7 +115,7 @@ export function GameTable(props: Props) {
   const remaining = 13 - view.completedTricks.length;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-ink text-ivory">
+    <div className="flex min-h-dvh flex-col overflow-x-hidden bg-ink text-ivory">
       <TopBar
         view={view}
         name={name}
@@ -126,41 +126,20 @@ export function GameTable(props: Props) {
         subtitle={props.subtitle}
       />
 
-      <div className="relative flex min-h-0 flex-1">
+      <div className="relative flex min-h-[360px] flex-1 sm:min-h-[420px]">
         {/* ---------------- TABLE ---------------- */}
-        <main className="relative min-h-0 flex-1">
-          <div className="felt absolute inset-x-[3%] bottom-[4%] top-[14%] rounded-[40px] sm:inset-x-[7%] md:top-[9%] md:bottom-[9%] md:rounded-[50%/42%]" />
-
-          {/* Trump area */}
-          <div className="absolute left-[2%] top-[2%] z-20 sm:left-[2%] sm:top-[3%]">
-            <TrumpArea view={view} name={name} onPlayIndicator={(id) => act({ type: "play", cardId: id })} />
-          </div>
-
-          {/* Contract + trick status */}
-          <div className="absolute right-[2%] top-[2%] z-20 sm:right-[2%] sm:top-[3%]">
-            <ContractBadge view={view} name={name} remaining={remaining} />
-          </div>
-
-          {/* Opponent & partner seats */}
-          {(["top", "left", "right"] as Pos[]).map((p) => {
-            const s = seatAt(p);
-            return <SeatPlate key={p} pos={p} seat={s} view={view} info={seats[s]} name={name(s)} />;
-          })}
-
-          {/* Trick */}
-          <TrickArea view={view} posOf={posOf} name={name} />
-
-          {/* Toasts */}
-          <div className="pointer-events-none absolute inset-x-0 top-[22%] z-30 flex flex-col items-center gap-2 px-4 md:top-[26%]">
+        <main className="relative flex min-w-0 flex-1 flex-col">
+          {/* A dedicated top-left rail keeps live notices readable without covering the felt or cards. */}
+          <div aria-live="polite" className="relative z-30 flex min-h-[40px] shrink-0 flex-wrap content-start items-start gap-2 px-3 py-2 sm:px-5">
             {toasts.map((t) => (
               <div
                 key={t.id}
-                className={`anim-fade-up max-w-md rounded-full border px-4 py-1.5 text-center text-xs shadow-xl backdrop-blur sm:text-sm ${
+                className={`anim-fade-up w-fit max-w-[min(320px,42vw)] whitespace-normal break-words rounded-xl border px-3 py-2 text-left text-[10px] leading-snug shadow-xl backdrop-blur sm:text-xs md:text-sm ${
                   t.kind === "reveal" || t.kind === "trump"
-                    ? "border-gold/60 bg-[#1a160d]/90 text-gold"
+                    ? "border-gold/60 bg-[#1a160d]/95 text-gold"
                     : t.kind === "pass"
-                      ? "border-ivory/20 bg-ink-2/90 text-mist"
-                      : "border-gold/20 bg-ink-2/90 text-ivory"
+                      ? "border-ivory/20 bg-ink-2/95 text-mist"
+                      : "border-gold/20 bg-ink-2/95 text-ivory"
                 }`}
               >
                 {t.text}
@@ -168,16 +147,39 @@ export function GameTable(props: Props) {
             ))}
           </div>
 
-          {/* Action dock overlays (bidding / trump selection) */}
-          <div className="absolute inset-x-0 bottom-2 z-40 flex justify-center px-2 sm:bottom-4">
-            <ActionDock
-              view={view}
-              name={name}
-              busy={busy}
-              selected={selected}
-              trumpSuitPublic={trumpSuitPublic}
-              onAction={act}
-            />
+          <div className="relative min-h-[360px] flex-1 sm:min-h-[420px]">
+            <div className="felt absolute inset-x-[1%] bottom-[3%] top-[10%] rounded-[36px] sm:inset-x-[3%] sm:top-[7%] md:inset-x-[4%] md:top-[6%] md:bottom-[7%] md:rounded-[50%/42%]" />
+
+            {/* Trump area */}
+            <div className="absolute left-[2%] top-[2%] z-20 sm:left-[2%] sm:top-[3%]">
+              <TrumpArea view={view} name={name} onPlayIndicator={(id) => act({ type: "play", cardId: id })} />
+            </div>
+
+            {/* Contract + trick status */}
+            <div className="absolute right-[2%] top-[2%] z-20 sm:right-[2%] sm:top-[3%]">
+              <ContractBadge view={view} name={name} remaining={remaining} />
+            </div>
+
+            {/* Opponent & partner seats */}
+            {(["top", "left", "right"] as Pos[]).map((p) => {
+              const s = seatAt(p);
+              return <SeatPlate key={p} pos={p} seat={s} view={view} info={seats[s]} name={name(s)} />;
+            })}
+
+            {/* Trick */}
+            <TrickArea view={view} posOf={posOf} name={name} />
+
+            {/* Action dock overlays (bidding / trump selection) */}
+            <div className="absolute inset-x-0 bottom-2 z-40 flex justify-center px-2 sm:bottom-4">
+              <ActionDock
+                view={view}
+                name={name}
+                busy={busy}
+                selected={selected}
+                trumpSuitPublic={trumpSuitPublic}
+                onAction={act}
+              />
+            </div>
           </div>
         </main>
 
@@ -329,7 +331,7 @@ function SeatPlate({ pos, seat, view, info, name }: { pos: Pos; seat: Seat; view
     <div className={`absolute z-20 flex flex-col items-center ${placement[pos]}`}>
       <div className={`relative flex items-center gap-2 rounded-2xl border bg-ink-2/90 py-1.5 pl-1.5 pr-3 shadow-xl backdrop-blur ${turn ? "turn-ring border-gold/70" : "border-ivory/10"}`}>
         <div className="relative">
-          <Avatar avatar={info?.avatar ?? "S-onyx"} size={36} />
+          <Avatar avatar={info?.avatar ?? "S-onyx"} size={40} />
           {info && !info.connected && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-ink-2 bg-red-500" title="Disconnected" />}
           {view.dealer === seat && (
             <span className="absolute -left-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-ivory text-[9px] font-bold text-ink" title="Dealer">
@@ -388,8 +390,8 @@ function SeatPlate({ pos, seat, view, info, name }: { pos: Pos; seat: Seat; view
           {Array.from({ length: Math.min(count, 13) }).map((_, i) => (
             <CardBack
               key={i}
-              width={pos === "top" ? 30 : 34}
-              style={pos === "top" ? { marginLeft: i ? -20 : 0 } : { marginTop: i ? -42 : 0, transform: "rotate(90deg) translateX(0)" }}
+              width={pos === "top" ? 32 : 36}
+              style={pos === "top" ? { marginLeft: i ? -21 : 0 } : { marginTop: i ? -44 : 0, transform: "rotate(90deg) translateX(0)" }}
             />
           ))}
         </div>
@@ -412,7 +414,7 @@ export function LockIcon({ className }: { className?: string }) {
 function TrumpArea({ view, name, onPlayIndicator }: { view: PlayerView; name: (s: number) => string; onPlayIndicator: (id: string) => void }) {
   const t = view.trump;
   const mine = t?.holder === view.seat;
-  const w = "clamp(44px, 7vw, 70px)";
+  const w = "clamp(48px, 7.5vw, 78px)";
   const playable = !!(t?.card && mine && view.legal.play?.cards.includes(t.card.id));
   return (
     <div className="flex items-center gap-2.5 rounded-2xl border border-gold/20 bg-ink/70 p-2 pr-3 shadow-xl backdrop-blur">
@@ -522,7 +524,7 @@ function ContractBadge({ view, name, remaining }: { view: PlayerView; name: (s: 
 function TrickArea({ view, posOf, name }: { view: PlayerView; posOf: (s: number) => Pos; name: (s: number) => string }) {
   const plays = view.trick.plays;
   const winner = view.trick.winner;
-  const style = { "--tcw": "clamp(58px, 8.5vw, 96px)" } as CSSProperties;
+  const style = { "--tcw": "clamp(54px, 9vw, 112px)" } as CSSProperties;
   const slot: Record<Pos, string> = {
     bottom: "left-1/2 bottom-0 -translate-x-1/2",
     top: "left-1/2 top-0 -translate-x-1/2",
@@ -532,7 +534,7 @@ function TrickArea({ view, posOf, name }: { view: PlayerView; posOf: (s: number)
   const rot: Record<Pos, number> = { bottom: 2, top: -3, left: -8, right: 7 };
   if (view.phase !== "play") return null;
   return (
-    <div className="absolute left-1/2 top-[50%] z-10 -translate-x-1/2 -translate-y-1/2 md:top-[48%]" style={style}>
+    <div className="absolute left-1/2 top-[52%] z-10 -translate-x-1/2 -translate-y-1/2 sm:top-[50%] md:top-[48%]" style={style}>
       <div className="relative" style={{ width: "calc(var(--tcw) * 3.1)", height: "calc(var(--tcw) * 2.75)" }}>
         {plays.length === 0 && (
           <div className="absolute inset-0 grid place-items-center text-center">
@@ -821,25 +823,36 @@ function HandDock({
   const g = handGeometry(width, hand.length);
   const playing = !!view.legal.play;
 
-  // staggered deal animation for newly received cards
-  const seen = useRef<{ round: number; ids: Set<string> }>({ round: -1, ids: new Set() });
+  // Stagger cards that have not been seen this round without mutating refs during render.
+  const [seen, setSeen] = useState<{ round: number; ids: Set<string> }>(() => ({ round: view.round, ids: new Set() }));
   const delays = useMemo(() => {
-    if (seen.current.round !== view.round) seen.current = { round: view.round, ids: new Set() };
+    const known = seen.round === view.round ? seen.ids : new Set<string>();
     const d: Record<string, number> = {};
     let k = 0;
     for (const c of hand) {
-      if (!seen.current.ids.has(c.id)) {
-        d[c.id] = k++ * 70;
-        seen.current.ids.add(c.id);
-      }
+      if (!known.has(c.id)) d[c.id] = k++ * 70;
     }
     return d;
-  }, [hand, view.round]);
+  }, [hand, seen, view.round]);
   const [delayMap, setDelayMap] = useState<Record<string, number>>({});
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDelayMap((m) => ({ ...m, ...delays }));
-  }, [delays]);
+    const roundChanged = seen.round !== view.round;
+    const ids = roundChanged ? new Set<string>() : new Set(seen.ids);
+    let changed = roundChanged;
+    for (const c of hand) {
+      if (!ids.has(c.id)) {
+        ids.add(c.id);
+        changed = true;
+      }
+    }
+    if (changed) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSeen({ round: view.round, ids });
+    }
+    if (Object.keys(delays).length) {
+      setDelayMap((m) => ({ ...m, ...delays }));
+    }
+  }, [delays, hand, seen, view.round]);
 
   const bid = lastBidOf(view, view.seat);
   const team = teamOf(view.seat);
@@ -901,7 +914,7 @@ function SidePanel({ view, name }: { view: PlayerView; name: (s: number) => stri
   const c = view.contract;
   const teamTricks = [view.tricksWon[0] + view.tricksWon[2], view.tricksWon[1] + view.tricksWon[3]];
   const target = view.config.targetScore;
-  const oppTarget = c ? (view.config.opponentTargetMode === "fixed" ? view.config.opponentFixedTarget : 13 - c.value) : null;
+  const oppTarget = c ? opponentTarget(c.value, view.config) : null;
   return (
     <>
       <section className="panel rounded-2xl p-3">
@@ -1034,7 +1047,7 @@ function RoundResultModal({ view, name, mode, busy, onNext }: { view: PlayerView
               </div>
             </div>
             <div className={`mt-2 text-xs font-semibold uppercase tracking-wider ${c.ok ? "text-gold" : "text-red-300"}`}>
-              {c.ok ? "Made it" : "Fell short"}
+              {c.role === "Defenders" ? (c.ok ? "Avoided SHOT" : "SHOT") : c.ok ? "Made it" : "Fell short"}
               {c.ok && r.contract.singleHand && c.role !== "Defenders" ? ` · +${view.config.singleHandBonus} bonus` : ""}
             </div>
           </div>
