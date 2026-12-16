@@ -148,7 +148,7 @@ export function GameTable(props: Props) {
           </div>
 
           <div className="relative min-h-[360px] flex-1 sm:min-h-[420px] xl:min-h-0">
-            <div className="felt absolute inset-x-[1%] bottom-[3%] top-[10%] rounded-[36px] sm:inset-x-[3%] sm:top-[7%] md:inset-x-[4%] md:top-[6%] md:bottom-[7%] md:rounded-[50%/42%]" />
+            <div className="felt absolute inset-x-[1%] bottom-[3%] top-[10%] rounded-[36px] sm:inset-x-[3%] sm:top-[7%] md:inset-x-[4%] md:top-[3%] md:bottom-[1%] md:rounded-[50%/50%]" />
 
             {/* Trump area */}
             <div className="absolute left-[2%] top-[2%] z-20 sm:left-[2%] sm:top-[3%]">
@@ -882,7 +882,7 @@ function HandDock({
       {error && (
         <div className="anim-fade-up absolute -top-10 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-red-400/40 bg-[#2a1214] px-4 py-1.5 text-xs text-red-200 shadow-xl">{error}</div>
       )}
-      <div ref={ref} className="relative mx-auto w-full max-w-[1200px]" style={{ height: g.height + 12 }}>
+      <div ref={ref} className="relative mx-auto w-full max-w-[1200px] xl:-translate-y-1" style={{ height: g.height + 12 }}>
         {hand.map((c, i) => {
           const canPlay = playing && legalPlays.has(c.id);
           const clickable = selectingTrump || canPlay;
