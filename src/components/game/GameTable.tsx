@@ -72,6 +72,7 @@ export function GameTable(props: Props) {
   const myTurn = view.turn === me;
   const legalPlays = new Set(view.legal.play?.cards ?? []);
   const selectingTrump = view.legal.selectTrump;
+  const shortActionRequired = view.phase !== "play" || !!view.legal.play?.canReveal;
 
   const onCardClick = (c: Card) => {
     if (busy) return;
@@ -115,7 +116,7 @@ export function GameTable(props: Props) {
   const remaining = 13 - view.completedTricks.length;
 
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-hidden bg-ink text-ivory xl:h-dvh xl:min-h-0">
+    <div className="game-root flex min-h-dvh flex-col overflow-x-hidden bg-ink text-ivory xl:h-dvh xl:min-h-0">
       <TopBar
         view={view}
         name={name}
@@ -126,7 +127,7 @@ export function GameTable(props: Props) {
         subtitle={props.subtitle}
       />
 
-      <div className="relative flex min-h-[360px] flex-1 sm:min-h-[420px] xl:min-h-0">
+      <div className="game-main relative flex min-h-[360px] flex-1 sm:min-h-[420px] xl:min-h-0">
         {/* ---------------- TABLE ---------------- */}
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           {/* A compact notice rail sits above the felt without taking space from the hand. */}
@@ -147,7 +148,7 @@ export function GameTable(props: Props) {
             ))}
           </div>
 
-          <div className="relative min-h-[360px] flex-1 sm:min-h-[420px] xl:min-h-0">
+          <div className="game-playfield relative min-h-[360px] flex-1 sm:min-h-[420px] xl:min-h-0">
             <div className="felt absolute inset-x-[1%] bottom-[3%] top-[10%] rounded-[36px] sm:inset-x-[3%] sm:top-[7%] md:inset-x-[4%] md:top-[3%] md:bottom-[1%] md:rounded-[50%/50%]" />
 
             {/* Trump area */}
@@ -169,8 +170,21 @@ export function GameTable(props: Props) {
             {/* Trick */}
             <TrickArea view={view} posOf={posOf} name={name} />
 
+            {/* The player's cards fan across the near edge of the felt. */}
+            <HandDock
+              view={view}
+              info={seats[me]}
+              name={name(me)}
+              selected={selected}
+              onCardClick={onCardClick}
+              myTurn={myTurn}
+              selectingTrump={selectingTrump}
+              legalPlays={legalPlays}
+              error={error}
+            />
+
             {/* Action dock overlays (bidding / trump selection) */}
-            <div className="absolute inset-x-0 bottom-2 z-40 flex justify-center px-2 sm:bottom-4">
+            <div className={`action-dock-layer absolute inset-x-0 z-40 flex justify-center px-2 ${shortActionRequired ? "short-action-required" : ""}`} style={{ bottom: "clamp(190px, 27dvh, 270px)" }}>
               <ActionDock
                 view={view}
                 name={name}
@@ -184,23 +198,10 @@ export function GameTable(props: Props) {
         </main>
 
         {/* ---------------- SIDEBAR (desktop) ---------------- */}
-        <aside className="hidden min-h-0 w-[248px] shrink-0 flex-col gap-2 border-l border-gold/10 bg-ink-2/60 p-2 xl:flex">
+        <aside className="game-sidebar hidden min-h-0 w-[248px] shrink-0 flex-col gap-2 overflow-y-auto border-l border-gold/10 bg-ink-2/60 p-2 xl:flex">
           <SidePanel view={view} name={name} />
         </aside>
       </div>
-
-      {/* ---------------- MY HAND ---------------- */}
-      <HandDock
-        view={view}
-        info={seats[me]}
-        name={name(me)}
-        selected={selected}
-        onCardClick={onCardClick}
-        myTurn={myTurn}
-        selectingTrump={selectingTrump}
-        legalPlays={legalPlays}
-        error={error}
-      />
 
       {/* Mobile / tablet info drawer */}
       {drawer && (
@@ -661,25 +662,25 @@ function BiddingPanel({ view, name, busy, onAction }: { view: PlayerView; name: 
   const minDisplay = opt ? (opt.canBid ? opt.min : "—") : stage === 1 ? Math.max(view.config.minBidStage1, (b.highest ?? 0) + 1) : stage === 2 ? Math.max(view.config.minBidStage2, (b.highest ?? 0) + 1) : view.config.minSingleHand;
 
   return (
-    <div className={`panel anim-fade-up w-[min(560px,96vw)] rounded-2xl p-3 sm:p-4 ${opt ? "!border-gold/60" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <div className={`short-action-panel panel anim-fade-up w-[min(560px,96vw)] rounded-2xl p-3 sm:p-4 ${opt ? "!border-gold/60" : ""}`}>
+      <div className="short-action-head flex items-start justify-between gap-3">
+        <div className="short-action-titles">
           <div className="eyebrow !text-[9px] text-gold">Stage {stage} of 3 · {titles[stage]}</div>
-          <div className="mt-0.5 font-serif text-xl font-semibold leading-tight sm:text-2xl">
+          <div className="short-action-title mt-0.5 font-serif text-xl font-semibold leading-tight sm:text-2xl">
             {opt ? (stage === 3 ? "Single Hand?" : "Your call") : `${name(view.turn ?? 0)} is deciding…`}
           </div>
         </div>
-        <div className="flex gap-1.5 text-center">
+        <div className="short-action-stats flex gap-1.5 text-center">
           <Stat label="Highest" value={highestLabel} wide />
           <Stat label="Minimum" value={String(minDisplay)} />
         </div>
       </div>
-      <p className="mt-1.5 hidden text-xs leading-snug text-mist sm:block">{desc}</p>
+      <p className="short-action-desc mt-1.5 hidden text-xs leading-snug text-mist sm:block">{desc}</p>
 
       {opt ? (
         <>
           {opt.canBid ? (
-            <div className="mt-3 flex flex-wrap gap-1.5">
+            <div className="short-action-choices mt-3 flex flex-wrap gap-1.5">
               {Array.from({ length: opt.max - opt.min + 1 }, (_, i) => opt.min + i).map((n) => (
                 <button
                   key={n}
@@ -693,9 +694,9 @@ function BiddingPanel({ view, name, busy, onAction }: { view: PlayerView; name: 
               ))}
             </div>
           ) : (
-            <p className="mt-3 rounded-lg bg-ink/50 px-3 py-2 text-xs text-mist">No higher call is possible — you can only pass.</p>
+            <p className="short-action-no-bid mt-3 rounded-lg bg-ink/50 px-3 py-2 text-xs text-mist">No higher call is possible — you can only pass.</p>
           )}
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="short-action-buttons mt-3 grid grid-cols-2 gap-2">
             <button
               disabled={busy || !opt.canPass}
               onClick={() => onAction({ type: "pass" })}
@@ -712,10 +713,10 @@ function BiddingPanel({ view, name, busy, onAction }: { view: PlayerView; name: 
               {stage === 3 ? `Single Hand ${value}` : stage === 2 ? `Team call ${value}` : `Call ${value}`}
             </button>
           </div>
-          {opt.forcedReason && <p className="mt-2 text-center text-xs text-amber-300/90">⚠ {opt.forcedReason} PASS is disabled.</p>}
+          {opt.forcedReason && <p className="short-action-note mt-2 text-center text-xs text-amber-300/90">⚠ {opt.forcedReason} PASS is disabled.</p>}
         </>
       ) : (
-        <div className="mt-3 flex items-center gap-2 text-xs text-mist">
+        <div className="short-action-trail mt-3 flex items-center gap-2 text-xs text-mist">
           <BidTrail view={view} name={name} />
         </div>
       )}
@@ -751,7 +752,7 @@ function TrumpSelectPanel({ view, name, busy, selected, onAction }: { view: Play
   const card = view.hand.find((c) => c.id === selected) ?? null;
   if (!mine) {
     return (
-      <div className="panel anim-fade-up flex items-center gap-3 rounded-2xl px-4 py-3">
+      <div className="short-trump-wait-panel panel anim-fade-up flex items-center gap-3 rounded-2xl px-4 py-3">
         <CardBack width={34} />
         <div>
           <div className="eyebrow !text-[9px] text-gold">Trump selection</div>
@@ -762,9 +763,9 @@ function TrumpSelectPanel({ view, name, busy, selected, onAction }: { view: Play
     );
   }
   return (
-    <div className="panel anim-fade-up w-[min(560px,96vw)] rounded-2xl !border-gold/60 p-3 sm:p-4">
-      <div className="flex items-center gap-3">
-        <div className="relative shrink-0" style={{ width: 52 }}>
+    <div className="short-trump-panel panel anim-fade-up w-[min(560px,96vw)] rounded-2xl !border-gold/60 p-3 sm:p-4">
+      <div className="short-trump-card-row flex items-center gap-3">
+        <div className="short-trump-card-preview relative shrink-0" style={{ width: 52 }}>
           {card ? <PlayingCard key={card.id} card={card} width={52} className="anim-fade" /> : <div className="grid aspect-[5/7] w-[52px] place-items-center rounded-md border border-dashed border-gold/50 text-xl text-gold/60">?</div>}
         </div>
         <div className="min-w-0 flex-1">
@@ -778,7 +779,7 @@ function TrumpSelectPanel({ view, name, busy, selected, onAction }: { view: Play
               "Tap a card in your hand below"
             )}
           </div>
-          <div className="text-[11px] leading-snug text-mist">
+          <div className="short-trump-help text-[11px] leading-snug text-mist">
             The card is placed face down in the Trump Area and hidden from everyone.{" "}
             {view.config.trumpCardMode === "reserve-return" ? "It returns to your hand when Trump is revealed." : "You may play it from the Trump Area later."}
           </div>
@@ -787,7 +788,7 @@ function TrumpSelectPanel({ view, name, busy, selected, onAction }: { view: Play
       <button
         disabled={!card || busy}
         onClick={() => card && onAction({ type: "selectTrump", cardId: card.id })}
-        className="btn-gold mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold uppercase tracking-[0.2em]"
+        className="short-trump-submit btn-gold mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold uppercase tracking-[0.2em]"
       >
         <LockIcon className="h-4 w-4" /> {card ? "Set Trump" : "Select a card first"}
       </button>
@@ -821,8 +822,12 @@ function HandDock({
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const viewportHeight = useViewportHeight();
   const hand = view.hand;
-  const g = handGeometry(width, hand.length, viewportHeight);
+  const compactAction = view.phase !== "play" || !!view.legal.play?.canReveal;
+  const g = handGeometry(width, hand.length, viewportHeight, compactAction);
   const playing = !!view.legal.play;
+  const fanLift = viewportHeight > 0 && viewportHeight < 300 && hand.length <= 5
+    ? Math.min(14, g.cardW * 0.18)
+    : Math.min(48, g.cardW * 0.34);
 
   // Stagger cards that have not been seen this round without mutating refs during render.
   const [seen, setSeen] = useState<{ round: number; ids: Set<string> }>(() => ({ round: view.round, ids: new Set() }));
@@ -857,52 +862,49 @@ function HandDock({
 
   const bid = lastBidOf(view, view.seat);
   const team = teamOf(view.seat);
+  const maxAngle = viewportHeight > 0 && viewportHeight < 300 ? 6 : viewportHeight > 0 && viewportHeight < 520 ? 7 : width < 640 ? 5 : 12;
+  const status = selectingTrump ? "Choose trump" : playing ? "Your turn" : "Your call";
 
   return (
-    <div className={`relative shrink-0 border-t bg-gradient-to-b from-ink-2 to-ink px-2 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 transition-colors ${myTurn ? "border-gold/50" : "border-gold/10"}`}>
-      <div className="mx-auto flex max-w-[1200px] items-center gap-2 px-1 pb-0.5">
-        <div className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 ${myTurn ? "turn-ring border-gold/70" : "border-ivory/10"}`}>
-          <Avatar avatar={info?.avatar ?? "S-gold"} size={28} />
-          <span className="max-w-[90px] truncate text-xs font-semibold">{name}</span>
-          <span className={`rounded px-1 text-[10px] font-semibold ${team === 0 ? "bg-gold/15 text-gold" : "bg-ivory/10 text-ivory/80"}`}>{team === 0 ? "A" : "B"}</span>
-          {view.dealer === view.seat && <span className="grid h-4 w-4 place-items-center rounded-full bg-ivory text-[9px] font-bold text-ink">D</span>}
-        </div>
-        {view.phase === "play" && <span className="text-xs text-mist">Tricks: <b className="text-ivory">{view.tricksWon[view.seat]}</b></span>}
-        {bid && <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${bid === "PASS" ? "bg-ivory/10 text-mist" : "bg-gold text-ink"}`}>{bid}</span>}
-        <span className="ml-auto text-right text-[11px] text-mist">
-          {myTurn ? (
-            <span className="font-semibold text-gold">
-              {selectingTrump ? "Select your trump card" : playing ? "Your turn" : "Your call"}
-            </span>
-          ) : (
-            `${hand.length} cards`
-          )}
-        </span>
-      </div>
-      {error && (
-        <div className="anim-fade-up absolute -top-10 left-1/2 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-red-400/40 bg-[#2a1214] px-4 py-1.5 text-xs text-red-200 shadow-xl">{error}</div>
-      )}
-      <div ref={ref} className="relative mx-auto w-full max-w-[1200px] xl:-translate-y-1" style={{ height: g.height + 12 }}>
+    <div className="pointer-events-none absolute inset-x-[1%] bottom-4 z-30 sm:inset-x-[3%] md:inset-x-[4%]">
+      <div ref={ref} className="relative mx-auto w-full max-w-[1200px]" style={{ height: g.height + fanLift + 20 }}>
         {hand.map((c, i) => {
           const canPlay = playing && legalPlays.has(c.id);
           const clickable = selectingTrump || canPlay;
           const dim = playing && !canPlay;
           const isSel = selected === c.id;
+          const spread = hand.length > 1 ? (i - (hand.length - 1) / 2) / ((hand.length - 1) / 2) : 0;
+          const rotation = spread * maxAngle;
+          const lift = (1 - Math.abs(spread)) * fanLift;
           return (
             <button
               key={c.id}
               onClick={() => onCardClick(c)}
-              className={`hand-card absolute bottom-1 ${clickable ? "playable cursor-pointer" : "cursor-default"} ${isSel ? "selected" : ""} ${dim ? "dim" : ""}`}
+              className={`hand-card pointer-events-auto absolute bottom-0 ${clickable ? "playable cursor-pointer" : "cursor-default"} ${isSel ? "selected" : ""} ${dim ? "dim" : ""}`}
               style={{ left: g.start + i * g.step, zIndex: i + 1 }}
               aria-label={cardLongName(c)}
             >
-              <div className="anim-deal" style={{ animationDelay: `calc(${delayMap[c.id] ?? delays[c.id] ?? 0}ms * var(--m))` }}>
-                <PlayingCard card={c} width={g.cardW} />
+              <div className="hand-fan-card" style={{ transform: `translateY(${-lift}px) rotate(${rotation}deg)`, transformOrigin: "50% 100%" }}>
+                <div className="anim-deal" style={{ animationDelay: `calc(${delayMap[c.id] ?? delays[c.id] ?? 0}ms * var(--m))` }}>
+                  <PlayingCard card={c} width={g.cardW} />
+                </div>
               </div>
             </button>
           );
         })}
-        {hand.length === 0 && <div className="grid h-full place-items-center text-xs text-mist">No cards in hand</div>}
+        {hand.length === 0 && <div className="pointer-events-none grid h-full place-items-center text-xs text-mist">No cards in hand</div>}
+        <div className={`pointer-events-none absolute bottom-2 left-1/2 z-[60] flex max-w-[min(96vw,560px)] -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 shadow-xl backdrop-blur ${myTurn ? "border-gold/60 bg-ink-2/95" : "border-ivory/20 bg-ink-2/95"}`}>
+          <Avatar avatar={info?.avatar ?? "S-gold"} size={28} />
+          <span className="max-w-[90px] truncate text-xs font-semibold">{name}</span>
+          <span className={`rounded px-1 text-[10px] font-semibold ${team === 0 ? "bg-gold/15 text-gold" : "bg-ivory/10 text-ivory/80"}`}>{team === 0 ? "A" : "B"}</span>
+          {view.dealer === view.seat && <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-ivory text-[9px] font-bold text-ink">D</span>}
+          {view.phase === "play" && <span className="text-[10px] text-mist">Tricks: <b className="text-ivory">{view.tricksWon[view.seat]}</b></span>}
+          {bid && <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${bid === "PASS" ? "bg-ivory/10 text-mist" : "bg-gold text-ink"}`}>{bid}</span>}
+          <span className="text-[10px] font-semibold text-gold">{myTurn ? status : `${hand.length} cards`}</span>
+        </div>
+        {error && (
+          <div className="anim-fade-up pointer-events-none absolute -top-8 left-1/2 z-[70] -translate-x-1/2 whitespace-nowrap rounded-full border border-red-400/40 bg-[#2a1214] px-4 py-1.5 text-xs text-red-200 shadow-xl">{error}</div>
+        )}
       </div>
     </div>
   );
