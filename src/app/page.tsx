@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Avatar, PlayingCard } from "@/components/cards";
 import { makeCard } from "@/lib/game/cards";
-import { useProfile } from "@/lib/client/store";
+import { useAccount } from "@/lib/client/store";
 
 const FAN = [makeCard("S", 14), makeCard("H", 13), makeCard("D", 12), makeCard("C", 11), makeCard("H", 10)];
 
 export default function MainMenu() {
-  const [profile, , loaded] = useProfile();
+  const [account, , loaded] = useAccount();
   const [hasSaved, setHasSaved] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -27,8 +27,17 @@ export default function MainMenu() {
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <span className="eyebrow hidden sm:inline">Est. card table · 4 players · 2 teams</span>
         <Link href="/profile" className="ml-auto flex items-center gap-2.5 rounded-full border border-gold/20 bg-ink/60 py-1 pl-1 pr-4 backdrop-blur transition hover:border-gold/50">
-          <Avatar avatar={profile.avatar} size={32} />
-          <span className="text-sm">{loaded ? profile.name : "…"}</span>
+          {account ? (
+            <>
+              <Avatar avatar={account.avatar} size={32} />
+              <span className="text-sm">{account.name}</span>
+            </>
+          ) : (
+            <>
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-gold/15 text-lg leading-none text-gold">+</span>
+              <span className="text-sm">{loaded ? "Create account" : "…"}</span>
+            </>
+          )}
         </Link>
       </header>
 

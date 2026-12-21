@@ -1,15 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AccountGate } from "@/components/AccountGate";
+import { Avatar } from "@/components/cards";
 import { PageShell } from "@/components/PageShell";
 import { DIFFICULTY_INFO } from "@/lib/game/ai";
 import type { Difficulty } from "@/lib/game/types";
-import { api, useProfile, useSettings } from "@/lib/client/store";
+import { api, useAccount, useSettings } from "@/lib/client/store";
 
 export default function MultiplayerPage() {
   const router = useRouter();
-  const [profile, setProfile] = useProfile();
+  const [account, , accountLoaded] = useAccount();
   const [settings] = useSettings();
   const [code, setCode] = useState("");
   const [bots, setBots] = useState<Difficulty>("medium");
@@ -20,7 +23,7 @@ export default function MultiplayerPage() {
     setBusy("create");
     setError(null);
     try {
-      const v = await api<{ code: string }>("/api/rooms", { json: { name: profile.name, avatar: profile.avatar, difficulty: bots, config: settings.rules } });
+      const v = await api<{ code: string }>("/api/rooms", { json: { difficulty: bots, config: settings.rules } });
       router.push(`/room/${v.code}`);
     } catch (e) {
       setError((e as Error).message);
@@ -36,7 +39,7 @@ export default function MultiplayerPage() {
     setBusy("join");
     setError(null);
     try {
-      await api(`/api/rooms/${c}/join`, { json: { name: profile.name, avatar: profile.avatar } });
+      await api(`/api/rooms/${c}/join`, { json: {} });
       router.push(`/room/${c}`);
     } catch (e) {
       setError((e as Error).message);
@@ -44,28 +47,54 @@ export default function MultiplayerPage() {
     }
   };
 
+  if (!accountLoaded) {
+    return (
+      <PageShell title="Multiplayer" eyebrow="Private rooms · real-time">
+        <p className="eyebrow animate-pulse">Loading…</p>
+      </PageShell>
+    );
+  }
+
+  if (!account) {
+    return (
+      <PageShell title="Multiplayer" eyebrow="Private rooms · real-time">
+        <div className="max-w-xl">
+          <AccountGate
+            title="Create your account to play"
+            subtitle="Pick a display name to host a room or join friends. No email or password needed."
+          />
+        </div>
+      </PageShell>
+    );
+  }
+
   return (
     <PageShell title="Multiplayer" eyebrow="Private rooms · real-time">
-      <div className="panel mb-5 flex flex-col gap-2 rounded-2xl p-4 sm:flex-row sm:items-center">
-        <label className="eyebrow sm:w-40">Your table name</label>
-        <input
-          value={profile.name}
-          maxLength={18}
-          onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-          className="h-11 flex-1 rounded-xl border border-gold/20 bg-ink px-4 outline-none focus:border-gold/60"
-        />
+      <div className="panel mb-5 flex items-center gap-3 rounded-2xl p-4">
+        <Avatar avatar={account.avatar} size={40} />
+        <div className="min-w-0 flex-1">
+          <div className="eyebrow">Playing as</div>
+          <div className="truncate font-serif text-lg font-semibold">{account.name}</div>
+        </div>
+        <Link href="/profile" className="btn-ghost rounded-lg px-3 py-1.5 text-xs">
+          Change name
+        </Link>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="panel rounded-2xl p-5">
           <div className="eyebrow text-gold">Host</div>
           <h2 className="mt-1 font-serif text-2xl">Create a room</h2>
-          <p className="mt-1 text-sm text-mist">Share the code with three friends. Empty seats can be filled with AI players.</p>
+          <p className="mt-1 text-sm text-mist">Share the 5-character code with up to three friends. Empty seats can be filled with AI players.</p>
           <div className="mt-4">
             <div className="eyebrow mb-2">AI fill-in difficulty</div>
             <div className="grid grid-cols-4 gap-1.5">
               {(Object.keys(DIFFICULTY_INFO) as Difficulty[]).map((d) => (
-                <button key={d} onClick={() => setBots(d)} className={`h-10 rounded-lg border text-xs font-semibold ${bots === d ? "border-gold bg-gold text-ink" : "border-gold/25 hover:border-gold/60"}`}>
+                <button
+                  key={d}
+                  onClick={() => setBots(d)}
+                  className={`h-10 rounded-lg border text-xs font-semibold ${bots === d ? "border-gold bg-gold text-ink" : "border-gold/25 hover:border-gold/60"}`}
+                >
                   {DIFFICULTY_INFO[d].label}
                 </button>
               ))}
@@ -79,7 +108,7 @@ export default function MultiplayerPage() {
         <section className="panel rounded-2xl p-5">
           <div className="eyebrow text-gold">Guest</div>
           <h2 className="mt-1 font-serif text-2xl">Join with a code</h2>
-          <p className="mt-1 text-sm text-mist">Lost connection? Rejoin the same room on this device to reclaim your seat.</p>
+          <p className="mt-1 text-sm text-mist">Enter the code a host shared with you. Lost connection? Rejoin the same room to reclaim your seat.</p>
           <input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}

@@ -3,7 +3,6 @@ import { aiDecide } from "../src/lib/game/ai";
 import type { PlayerView } from "../src/lib/game/types";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
-const ids = ["test-client-aaaa1", "test-client-bbbb2", "test-client-cccc3", "test-client-dddd4"];
 let checks = 0;
 function ok(c: unknown, m: string) {
   if (!c) {
@@ -12,25 +11,44 @@ function ok(c: unknown, m: string) {
   }
   checks++;
 }
-async function call(cid: string, path: string, body?: unknown) {
+async function call(pid: string | null, path: string, body?: unknown) {
   const r = await fetch(BASE + path, {
     method: body ? "POST" : "GET",
-    headers: { "content-type": "application/json", "x-client-id": cid },
+    headers: { "content-type": "application/json", ...(pid ? { "x-player-id": pid } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json();
   return { status: r.status, j };
 }
+async function createAccount(name: string) {
+  const r = await fetch(BASE + "/api/account", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, avatar: "S-gold" }),
+  });
+  const j = await r.json();
+  ok(r.status === 200 && /^[0-9a-f-]{36}$/i.test(j.player?.id ?? ""), `account ${name} created`);
+  return j.player.id as string;
+}
 
 async function main() {
-  const c = await call(ids[0], "/api/rooms", { name: "Alice", avatar: "S-gold" });
+  const alice = await createAccount("Test-Alice");
+  ok((await createAccount("Test-Alice")) === alice, "same name resumes the same account");
+
+  const denied = await call(null, "/api/rooms", {});
+  ok(denied.status === 401, "account is required to host");
+
+  const ids = [alice, await createAccount("Test-Bob"), await createAccount("Test-Cara"), await createAccount("Test-Dino")];
+
+  const c = await call(ids[0], "/api/rooms", { difficulty: "medium" });
   ok(c.status === 200 && c.j.code, "room created");
   const code = c.j.code as string;
   for (let i = 1; i < 4; i++) {
-    const j = await call(ids[i], `/api/rooms/${code}/join`, { name: `P${i}`, avatar: "H-ruby" });
+    const j = await call(ids[i], `/api/rooms/${code}/join`, {});
     ok(j.status === 200 && j.j.you === i, `player ${i} seated`);
   }
-  const full = await call("test-client-eeee5", `/api/rooms/${code}/join`, { name: "X" });
+  const extra = await createAccount("Test-Extra");
+  const full = await call(extra, `/api/rooms/${code}/join`, {});
   ok(full.status === 409, "5th player rejected");
   const early = await call(ids[0], `/api/rooms/${code}/action`, { type: "start" });
   ok(early.status === 400, "cannot start before ready");
@@ -78,7 +96,7 @@ async function main() {
   ok(rounds === 1, "completed a full multiplayer round");
 
   // bots room
-  const b = await call(ids[0], "/api/rooms", { name: "Solo", difficulty: "hard" });
+  const b = await call(ids[0], "/api/rooms", { difficulty: "hard" });
   const bc = b.j.code;
   for (const s of [1, 2, 3]) await call(ids[0], `/api/rooms/${bc}/action`, { type: "addBot", seat: s });
   await call(ids[0], `/api/rooms/${bc}/action`, { type: "ready", ready: true });
