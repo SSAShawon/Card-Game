@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AccountGate } from "@/components/AccountGate";
 import { PageShell } from "@/components/PageShell";
-import { api } from "@/lib/client/store";
+import { api, useAccount } from "@/lib/client/store";
 
 interface Match {
   id: number;
@@ -19,16 +20,48 @@ interface Match {
 }
 
 export default function HistoryPage() {
+  const [account, , accountLoaded] = useAccount();
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
+    if (!account) return;
+    let alive = true;
     api<{ matches: Match[] }>("/api/history")
-      .then((r) => setMatches(r.matches))
-      .catch((e) => setError((e as Error).message));
-  }, []);
+      .then((r) => {
+        if (alive) setMatches(r.matches);
+      })
+      .catch((e) => {
+        if (alive) setError((e as Error).message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [account]);
+
+  if (!accountLoaded) {
+    return (
+      <PageShell title="Match History" eyebrow="Your last 50 matches">
+        <p className="eyebrow animate-pulse">Loading…</p>
+      </PageShell>
+    );
+  }
+
+  if (!account) {
+    return (
+      <PageShell title="Match History" eyebrow="Saved to your player account">
+        <div className="max-w-xl">
+          <AccountGate
+            title="Create an account to track matches"
+            subtitle="Completed single-player and multiplayer matches are saved under your display name."
+          />
+        </div>
+      </PageShell>
+    );
+  }
 
   return (
-    <PageShell title="Match History" eyebrow="Your last 50 matches">
+    <PageShell title="Match History" eyebrow={`${account.name} · your last 50 matches`}>
       {error && <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</p>}
       {!matches && !error && <p className="eyebrow animate-pulse">Loading…</p>}
       {matches && matches.length === 0 && (

@@ -1,17 +1,18 @@
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { matchHistory } from "@/db/schema";
-import { clientIdFrom, errorResponse, readJson } from "@/lib/server/http";
+import { requireAccount } from "@/lib/server/accounts";
+import { errorResponse, playerIdFrom, readJson } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const cid = clientIdFrom(req);
+    const pid = playerIdFrom(req);
     const rows = await db
       .select()
       .from(matchHistory)
-      .where(eq(matchHistory.clientId, cid))
+      .where(eq(matchHistory.playerId, pid))
       .orderBy(desc(matchHistory.createdAt))
       .limit(50);
     return Response.json({ matches: rows });
@@ -28,11 +29,11 @@ const int = (v: unknown, lo: number, hi: number) => {
 /** Records a completed single-player match (single-player runs locally in the browser). */
 export async function POST(req: Request) {
   try {
-    const cid = clientIdFrom(req);
+    const player = await requireAccount(playerIdFrom(req));
     const b = await readJson(req);
     const diff = ["easy", "medium", "hard", "expert"].includes(String(b.difficulty)) ? String(b.difficulty) : null;
     await db.insert(matchHistory).values({
-      clientId: cid,
+      playerId: player.id,
       mode: "single",
       difficulty: diff,
       won: !!b.won,

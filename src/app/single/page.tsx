@@ -9,7 +9,7 @@ import { aiDecide, DIFFICULTY_INFO } from "@/lib/game/ai";
 import { applyAction, createGame, getActor, getView } from "@/lib/game/engine";
 import { normalizeRules } from "@/lib/game/rules";
 import type { Action, Difficulty, GameState } from "@/lib/game/types";
-import { api, useProfile, useSettings } from "@/lib/client/store";
+import { api, useAccount, useProfile, useSettings } from "@/lib/client/store";
 
 const SAVE_KEY = "italy.sp.game";
 const AI_SEATS: SeatInfo[] = [
@@ -28,6 +28,8 @@ interface Saved {
 export default function SinglePlayerPage() {
   const router = useRouter();
   const [profile] = useProfile();
+  const [account] = useAccount();
+  const hasAccount = !!account;
   const [settings, setSettings, loaded] = useSettings();
   const [game, setGame] = useState<Saved | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -74,9 +76,11 @@ export default function SinglePlayerPage() {
       }, fastMotion ? 900 : 1500);
     } else if (st.phase === "gameOver" && !game.recorded) {
       const won = st.winner === 0;
-      api("/api/history", {
-        json: { difficulty: game.difficulty, won, teamScore: st.scores[0], oppScore: st.scores[1], rounds: st.round, partner: st.names[2] },
-      }).catch(() => undefined);
+      if (hasAccount) {
+        api("/api/history", {
+          json: { difficulty: game.difficulty, won, teamScore: st.scores[0], oppScore: st.scores[1], rounds: st.round, partner: st.names[2] },
+        }).catch(() => undefined);
+      }
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setGame({ ...game, recorded: true });
     } else {
@@ -98,7 +102,7 @@ export default function SinglePlayerPage() {
       }
     }
     return () => clearTimeout(timer);
-  }, [game, settings.aiSpeed, settings.motion]);
+  }, [game, settings.aiSpeed, settings.motion, hasAccount]);
 
   const onAction = useCallback(async (a: Action) => {
     const cur = gameRef.current;

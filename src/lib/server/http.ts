@@ -1,8 +1,10 @@
-import { RoomError } from "./rooms";
+import { RoomError } from "./errors";
 
-export function clientIdFrom(req: Request): string {
-  const id = req.headers.get("x-client-id") ?? "";
-  if (!/^[a-zA-Z0-9-]{8,64}$/.test(id)) throw new RoomError("Missing or invalid player identity.", 401);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function playerIdFrom(req: Request): string {
+  const id = (req.headers.get("x-player-id") ?? "").trim();
+  if (!UUID_RE.test(id)) throw new RoomError("Create your player account first.", 401);
   return id;
 }
 

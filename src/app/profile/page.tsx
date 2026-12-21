@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Avatar, AVATAR_TONES } from "@/components/cards";
+import { AccountGate, AvatarPicker } from "@/components/AccountGate";
+import { Avatar } from "@/components/cards";
 import { PageShell } from "@/components/PageShell";
-import { api, useProfile } from "@/lib/client/store";
+import { api, useAccount, type Account } from "@/lib/client/store";
 
 interface Match {
   won: boolean;
@@ -11,27 +12,87 @@ interface Match {
 }
 
 export default function ProfilePage() {
-  const [profile, setProfile] = useProfile();
-  const [name, setName] = useState<string | null>(null);
+  const [account, setAccount, loaded] = useAccount();
   const [matches, setMatches] = useState<Match[] | null>(null);
+  const [name, setName] = useState<string | null>(null);
+  const [avatar, setAvatar] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!account) return;
+    let alive = true;
     api<{ matches: Match[] }>("/api/history")
-      .then((r) => setMatches(r.matches))
-      .catch(() => setMatches([]));
-  }, []);
+      .then((r) => {
+        if (alive) setMatches(r.matches);
+      })
+      .catch(() => {
+        if (alive) setMatches([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [account]);
 
-  const displayName = name ?? profile.name;
+  if (!loaded) {
+    return (
+      <PageShell title="Profile" eyebrow="Your player account">
+        <p className="eyebrow animate-pulse">Loading…</p>
+      </PageShell>
+    );
+  }
+
+  if (!account) {
+    return (
+      <PageShell title="Create account" eyebrow="Name-only · no password">
+        <div className="max-w-xl">
+          <AccountGate />
+        </div>
+      </PageShell>
+    );
+  }
+
+  const displayName = name ?? account.name;
+  const displayAvatar = avatar ?? account.avatar;
   const wins = matches?.filter((m) => m.won).length ?? 0;
   const total = matches?.length ?? 0;
 
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await api<{ player: Account }>("/api/account", {
+        method: "PATCH",
+        json: { name: displayName, avatar: displayAvatar },
+      });
+      setAccount(res.player);
+      setName(null);
+      setAvatar(null);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1500);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const signOut = () => {
+    setAccount(null);
+    setName(null);
+    setAvatar(null);
+    setMatches(null);
+    setError(null);
+  };
+
   return (
-    <PageShell title="Profile" eyebrow="Your identity at the table">
+    <PageShell title="Profile" eyebrow="Your player account">
       <div className="grid gap-4 md:grid-cols-[1fr_1.2fr]">
         <section className="panel flex flex-col items-center rounded-3xl p-6 text-center">
-          <Avatar avatar={profile.avatar} size={96} />
-          <div className="mt-4 font-serif text-3xl font-semibold">{profile.name}</div>
+          <Avatar avatar={displayAvatar} size={96} />
+          <div className="mt-4 font-serif text-3xl font-semibold">{displayName}</div>
           <div className="mt-6 grid w-full grid-cols-3 gap-2">
             {[
               ["Matches", total],
@@ -47,38 +108,35 @@ export default function ProfilePage() {
         </section>
 
         <section className="panel rounded-3xl p-6">
-          <label className="eyebrow">Display name</label>
+          <label className="eyebrow" htmlFor="profile-name">
+            Display name
+          </label>
           <input
+            id="profile-name"
             value={displayName}
             maxLength={18}
+            autoComplete="off"
             onChange={(e) => setName(e.target.value)}
             className="mt-2 h-12 w-full rounded-xl border border-gold/20 bg-ink px-4 text-lg outline-none focus:border-gold/60"
           />
           <div className="eyebrow mt-6">Emblem</div>
-          <div className="mt-3 grid grid-cols-6 gap-2">
-            {["S", "H", "D", "C"].flatMap((s) =>
-              AVATAR_TONES.map((t) => {
-                const id = `${s}-${t}`;
-                return (
-                  <button key={id} onClick={() => setProfile({ ...profile, avatar: id })} className={`grid place-items-center rounded-full p-0.5 ${profile.avatar === id ? "ring-2 ring-gold" : "opacity-70 hover:opacity-100"}`} aria-label={id}>
-                    <Avatar avatar={id} size={40} />
-                  </button>
-                );
-              }),
-            )}
+          <div className="mt-3">
+            <AvatarPicker value={displayAvatar} onChange={setAvatar} />
           </div>
+          {error && <p className="mt-4 rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-2 text-sm text-red-200">{error}</p>}
           <button
-            onClick={() => {
-              setProfile({ ...profile, name: (displayName || "Player").trim().slice(0, 18) || "Player" });
-              setName(null);
-              setSaved(true);
-              setTimeout(() => setSaved(false), 1500);
-            }}
+            onClick={save}
+            disabled={saving}
             className="btn-gold mt-6 h-12 w-full rounded-xl text-sm font-bold uppercase tracking-[0.2em]"
           >
-            {saved ? "Saved ✓" : "Save profile"}
+            {saved ? "Saved ✓" : saving ? "Saving…" : "Save profile"}
           </button>
-          <p className="mt-3 text-xs text-mist">Your profile is stored on this device. Your device identity also lets you reconnect to multiplayer rooms.</p>
+          <button onClick={signOut} className="btn-ghost mt-3 h-10 w-full rounded-xl text-xs uppercase tracking-widest">
+            Sign out on this device
+          </button>
+          <p className="mt-3 text-xs text-mist">
+            Accounts are name-only. Enter the same display name on another device to resume your seat and match history.
+          </p>
         </section>
       </div>
     </PageShell>

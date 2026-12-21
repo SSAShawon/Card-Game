@@ -9,6 +9,13 @@ export interface Profile {
   avatar: string; // "<Suit>-<tone>"
 }
 
+/** Name-only player account stored in Supabase. */
+export interface Account {
+  id: string;
+  name: string;
+  avatar: string;
+}
+
 export interface Settings {
   motion: "full" | "reduced" | "off";
   aiSpeed: "slow" | "normal" | "fast";
@@ -26,8 +33,9 @@ export const DEFAULT_SETTINGS: Settings = {
   rules: DEFAULT_RULES,
 };
 
-const KEYS = { profile: "italy.profile", settings: "italy.settings", cid: "italy.clientId" };
+const KEYS = { profile: "italy.profile", settings: "italy.settings", account: "italy.account" };
 const EVT = "italy-store";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function read<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
@@ -47,16 +55,23 @@ function write<T>(key: string, value: T) {
   window.dispatchEvent(new CustomEvent(EVT, { detail: key }));
 }
 
-export function getClientId(): string {
-  let id = localStorage.getItem(KEYS.cid);
-  if (!id || !/^[a-zA-Z0-9-]{8,64}$/.test(id)) {
-    id =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-    localStorage.setItem(KEYS.cid, id);
+function readAccount(): Account | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(KEYS.account);
+    if (!raw) return null;
+    const a = JSON.parse(raw) as Partial<Account>;
+    if (typeof a?.id === "string" && UUID_RE.test(a.id) && typeof a.name === "string" && typeof a.avatar === "string") {
+      return { id: a.id, name: a.name, avatar: a.avatar };
+    }
+  } catch {
+    // ignore corrupted storage
   }
-  return id;
+  return null;
+}
+
+export function getAccount(): Account | null {
+  return readAccount();
 }
 
 function useStored<T>(key: string, fallback: T): [T, (v: T) => void, boolean] {
@@ -77,8 +92,39 @@ function useStored<T>(key: string, fallback: T): [T, (v: T) => void, boolean] {
   return [value, set, loaded];
 }
 
+export function useAccount(): [Account | null, (a: Account | null) => void, boolean] {
+  const [account, setAccountState] = useState<Account | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAccountState(readAccount());
+    setLoaded(true);
+    const h = (e: Event) => {
+      if ((e as CustomEvent).detail === KEYS.account) setAccountState(readAccount());
+    };
+    window.addEventListener(EVT, h);
+    return () => window.removeEventListener(EVT, h);
+  }, []);
+  const setAccount = useCallback((a: Account | null) => {
+    if (a) {
+      localStorage.setItem(KEYS.account, JSON.stringify(a));
+      // Keep the local single-player profile in sync with the account name/emblem.
+      localStorage.setItem(KEYS.profile, JSON.stringify({ name: a.name, avatar: a.avatar }));
+      window.dispatchEvent(new CustomEvent(EVT, { detail: KEYS.account }));
+      window.dispatchEvent(new CustomEvent(EVT, { detail: KEYS.profile }));
+    } else {
+      localStorage.removeItem(KEYS.account);
+      window.dispatchEvent(new CustomEvent(EVT, { detail: KEYS.account }));
+    }
+  }, []);
+  return [account, setAccount, loaded];
+}
+
 export function useProfile() {
-  return useStored<Profile>(KEYS.profile, DEFAULT_PROFILE);
+  const [account, , accountLoaded] = useAccount();
+  const [local, setLocal, localLoaded] = useStored<Profile>(KEYS.profile, DEFAULT_PROFILE);
+  const value: Profile = account ? { name: account.name, avatar: account.avatar } : local;
+  return [value, setLocal, accountLoaded && localLoaded] as const;
 }
 
 export function useSettings() {
@@ -88,10 +134,15 @@ export function useSettings() {
 }
 
 export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+  const account = readAccount();
   const res = await fetch(path, {
     ...init,
     method: init?.method ?? (init?.json !== undefined ? "POST" : "GET"),
-    headers: { "content-type": "application/json", "x-client-id": getClientId(), ...(init?.headers ?? {}) },
+    headers: {
+      "content-type": "application/json",
+      ...(account ? { "x-player-id": account.id } : {}),
+      ...(init?.headers ?? {}),
+    },
     body: init?.json !== undefined ? JSON.stringify(init.json) : init?.body,
     cache: "no-store",
   });

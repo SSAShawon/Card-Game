@@ -3,18 +3,19 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AccountGate } from "@/components/AccountGate";
 import { Avatar } from "@/components/cards";
 import { GameTable, type SeatInfo } from "@/components/game/GameTable";
 import { DIFFICULTY_INFO } from "@/lib/game/ai";
 import type { Action, Difficulty, Seat } from "@/lib/game/types";
-import { api, useProfile, useSettings } from "@/lib/client/store";
+import { api, useAccount, useSettings } from "@/lib/client/store";
 import type { RoomView } from "@/lib/server/rooms";
 
 export default function RoomPage() {
   const { code: rawCode } = useParams<{ code: string }>();
   const code = String(rawCode).toUpperCase();
   const router = useRouter();
-  const [profile, , profileLoaded] = useProfile();
+  const [account, , accountLoaded] = useAccount();
   const [settings] = useSettings();
   const [room, setRoom] = useState<RoomView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,18 +32,18 @@ export default function RoomPage() {
     }
   }, []);
 
-  // join (or reconnect) once profile is known
+  // join (or reconnect) once the player account is known
   useEffect(() => {
-    if (!profileLoaded || joined.current) return;
+    if (!accountLoaded || !account || joined.current) return;
     joined.current = true;
     api<RoomView>(`/api/rooms/${code}`)
       .then((v) => {
-        if (v.you === null && v.status === "lobby") return api<RoomView>(`/api/rooms/${code}/join`, { json: { name: profile.name, avatar: profile.avatar } });
+        if (v.you === null && v.status === "lobby") return api<RoomView>(`/api/rooms/${code}/join`, { json: {} });
         return v;
       })
       .then(accept)
       .catch((e) => setFatal((e as Error).message));
-  }, [profileLoaded, code, profile.name, profile.avatar, accept]);
+  }, [accountLoaded, account, code, accept]);
 
   // polling loop
   useEffect(() => {
@@ -86,6 +87,30 @@ export default function RoomPage() {
 
   const onGameAction = useCallback(async (a: Action) => send({ type: "game", action: a }), [send]);
 
+  if (accountLoaded && !account) {
+    return (
+      <div className="grid min-h-dvh place-items-center bg-ink p-5">
+        <div className="w-full max-w-lg">
+          <div className="mb-4 text-center">
+            <div className="font-display text-2xl tracking-[0.35em] text-gold">ITALY</div>
+            <p className="mt-2 text-sm text-mist">Create a display name to join room {code}</p>
+          </div>
+          <AccountGate
+            title={`Join room ${code}`}
+            subtitle="Pick a display name to take your seat. No email or password needed."
+            onCreated={() => {
+              joined.current = false;
+            }}
+          />
+          <div className="mt-4 text-center">
+            <Link href="/multiplayer" className="text-sm text-mist hover:text-gold">
+              ← Back to multiplayer
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (fatal) {
     return (
       <div className="grid min-h-dvh place-items-center bg-ink p-6 text-center">

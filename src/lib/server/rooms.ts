@@ -5,9 +5,12 @@ import { aiDecide } from "@/lib/game/ai";
 import { applyActionMut, createGame, GameError, getActor, getView } from "@/lib/game/engine";
 import { normalizeRules } from "@/lib/game/rules";
 import type { Action, Difficulty, GameState, PlayerView, RulesConfig, Seat } from "@/lib/game/types";
+import { RoomError } from "./errors";
+
+export { RoomError };
 
 export interface RoomPlayer {
-  clientId: string;
+  playerId: string;
   name: string;
   avatar: string;
   ready: boolean;
@@ -67,20 +70,11 @@ const TRICK_PAUSE = 1500;
 const ROUND_AUTO_NEXT = 20000;
 const CONNECTED_MS = 8000;
 
-export class RoomError extends Error {
-  status: number;
-  constructor(msg: string, status = 400) {
-    super(msg);
-    this.status = status;
-  }
-}
-
-function cleanName(n: unknown): string {
-  const s = typeof n === "string" ? n.trim().replace(/\s+/g, " ").slice(0, 18) : "";
-  return s || "Player";
-}
-function cleanAvatar(a: unknown): string {
-  return typeof a === "string" && /^[SHDC]-[a-z]{2,10}$/.test(a) ? a : "S-gold";
+/** Account-backed player identity. */
+export interface RoomIdentity {
+  id: string;
+  name: string;
+  avatar: string;
 }
 
 function genCode(): string {
@@ -90,19 +84,19 @@ function genCode(): string {
   return c;
 }
 
-function seatOf(room: RoomState, clientId: string): Seat | null {
-  const i = room.players.findIndex((p) => p && !p.isBot && p.clientId === clientId);
+function seatOf(room: RoomState, playerId: string): Seat | null {
+  const i = room.players.findIndex((p) => p && !p.isBot && p.playerId === playerId);
   return i < 0 ? null : (i as Seat);
 }
 
-export function toView(room: RoomState, clientId: string, version: number): RoomView {
+export function toView(room: RoomState, playerId: string, version: number): RoomView {
   const now = Date.now();
-  const you = seatOf(room, clientId);
+  const you = seatOf(room, playerId);
   return {
     code: room.code,
     status: room.status,
     you,
-    isHost: room.hostId === clientId,
+    isHost: room.hostId === playerId,
     players: room.players.map((p, i) =>
       p
         ? {
@@ -111,7 +105,7 @@ export function toView(room: RoomState, clientId: string, version: number): Room
             ready: p.ready,
             isBot: p.isBot,
             connected: p.isBot || now - p.lastSeen < CONNECTED_MS,
-            isHost: !p.isBot && p.clientId === room.hostId,
+            isHost: !p.isBot && p.playerId === room.hostId,
             isYou: you === i,
           }
         : null,
@@ -188,7 +182,7 @@ async function recordHistory(room: RoomState) {
       const team = i % 2;
       const partner = room.players[(i + 2) % 4];
       return {
-        clientId: p!.clientId,
+        playerId: p!.playerId,
         mode: "multi",
         difficulty: null,
         won: g.winner === team,
@@ -203,9 +197,7 @@ async function recordHistory(room: RoomState) {
 }
 
 export async function createRoom(
-  clientId: string,
-  name: unknown,
-  avatar: unknown,
+  player: RoomIdentity,
   difficulty: unknown,
   config: Partial<RulesConfig> | undefined,
 ): Promise<RoomView> {
@@ -214,9 +206,9 @@ export async function createRoom(
     const code = genCode();
     const room: RoomState = {
       code,
-      hostId: clientId,
+      hostId: player.id,
       players: [
-        { clientId, name: cleanName(name), avatar: cleanAvatar(avatar), ready: false, isBot: false, lastSeen: now },
+        { playerId: player.id, name: player.name, avatar: player.avatar, ready: false, isBot: false, lastSeen: now },
         null,
         null,
         null,
@@ -233,7 +225,7 @@ export async function createRoom(
       .values({ code, state: room, version: 1 })
       .onConflictDoNothing()
       .returning({ code: rooms.code });
-    if (inserted.length) return toView(room, clientId, 1);
+    if (inserted.length) return toView(room, player.id, 1);
   }
   throw new RoomError("Could not create a room, please retry.", 500);
 }
@@ -265,9 +257,9 @@ async function withRoom<T>(
   return out;
 }
 
-export async function getRoom(code: string, clientId: string): Promise<RoomView> {
+export async function getRoom(code: string, playerId: string): Promise<RoomView> {
   const { room, version } = await withRoom(code, (room) => {
-    const s = seatOf(room, clientId);
+    const s = seatOf(room, playerId);
     if (s !== null) {
       const p = room.players[s]!;
       const stale = Date.now() - p.lastSeen > 3000;
@@ -276,39 +268,39 @@ export async function getRoom(code: string, clientId: string): Promise<RoomView>
     }
     return { changed: false };
   });
-  return toView(room, clientId, version);
+  return toView(room, playerId, version);
 }
 
-export async function joinRoom(code: string, clientId: string, name: unknown, avatar: unknown): Promise<RoomView> {
+export async function joinRoom(code: string, player: RoomIdentity): Promise<RoomView> {
   const { room, version } = await withRoom(code, (room) => {
-    const existing = seatOf(room, clientId);
+    const existing = seatOf(room, player.id);
     if (existing !== null) {
       const p = room.players[existing]!;
       p.lastSeen = Date.now();
-      p.name = cleanName(name);
-      p.avatar = cleanAvatar(avatar);
+      p.name = player.name;
+      p.avatar = player.avatar;
       return { changed: true };
     }
     if (room.status !== "lobby") throw new RoomError("This match has already started.", 409);
     const free = room.players.findIndex((p) => p === null);
     if (free < 0) throw new RoomError("Room is full.", 409);
     room.players[free] = {
-      clientId,
-      name: cleanName(name),
-      avatar: cleanAvatar(avatar),
+      playerId: player.id,
+      name: player.name,
+      avatar: player.avatar,
       ready: false,
       isBot: false,
       lastSeen: Date.now(),
     };
     return { changed: true };
   });
-  return toView(room, clientId, version);
+  return toView(room, player.id, version);
 }
 
-export async function roomAction(code: string, clientId: string, action: RoomAction): Promise<RoomView> {
+export async function roomAction(code: string, playerId: string, action: RoomAction): Promise<RoomView> {
   const { room, version } = await withRoom(code, (room) => {
-    const me = seatOf(room, clientId);
-    const isHost = room.hostId === clientId;
+    const me = seatOf(room, playerId);
+    const isHost = room.hostId === playerId;
     if (me !== null) room.players[me]!.lastSeen = Date.now();
     const lobbyOnly = () => {
       if (room.status !== "lobby") throw new RoomError("Only available in the lobby.");
@@ -343,7 +335,7 @@ export async function roomAction(code: string, clientId: string, action: RoomAct
         if (room.players[s]) throw new RoomError("Seat is taken.");
         const used = new Set(room.players.map((p) => p?.name));
         const name = BOT_NAMES.find((n) => !used.has(n)) ?? "Bot";
-        room.players[s] = { clientId: `bot-${s}`, name, avatar: ["S-ivory", "H-ruby", "C-emerald", "D-gold"][s], ready: true, isBot: true, lastSeen: Date.now() };
+        room.players[s] = { playerId: `bot-${s}`, name, avatar: ["S-ivory", "H-ruby", "C-emerald", "D-gold"][s], ready: true, isBot: true, lastSeen: Date.now() };
         return { changed: true };
       }
       case "removeBot": {
@@ -385,7 +377,7 @@ export async function roomAction(code: string, clientId: string, action: RoomAct
         room.players[me] = null;
         if (isHost) {
           const nextHost = room.players.find((p) => p && !p.isBot);
-          if (nextHost) room.hostId = nextHost.clientId;
+          if (nextHost) room.hostId = nextHost.playerId;
         }
         return { changed: true };
       }
@@ -407,7 +399,7 @@ export async function roomAction(code: string, clientId: string, action: RoomAct
         throw new RoomError("Unknown action.");
     }
   });
-  return toView(room, clientId, version);
+  return toView(room, playerId, version);
 }
 
 function sanitizeAction(a: Action): Action {

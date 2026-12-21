@@ -18,8 +18,12 @@ function getPool(): Pool {
     throw new Error("DATABASE_URL is required");
   }
 
+  // Supabase requires TLS. Accept the pooler's certificate chain without pinning a CA file.
+  const isSupabase = /\.supabase\.(co|com)(:|[/?]|$)/i.test(databaseUrl);
+
   poolInstance = new Pool({
     connectionString: databaseUrl,
+    ...(isSupabase ? { ssl: { rejectUnauthorized: false } } : {}),
   });
 
   if (process.env.NODE_ENV !== "production") {
